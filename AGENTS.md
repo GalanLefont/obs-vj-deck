@@ -22,7 +22,7 @@ obs-vj-deck/
 ├── CMakePresets.json                    # Presets: linux-x64, windows-x64, windows-x64-ninja
 ├── LICENSE                              # GPL-2.0
 ├── NOTICE.md                            # Third-party attribution & source-switcher modification log
-├── .github/workflows/windows-portable.yml  # Native MSVC x64 Windows build + portable ZIPs + GitHub Release
+├── .github/workflows/build.yml          # Native Windows x64 + Linux x64 builds, tests, packages & Releases
 ├── cmake/simde-fallback/                # x86/x86_64 <emmintrin.h> shim when system SIMDe headers are absent
 ├── data/locale/en-US.ini                # Plugin localization strings
 ├── src/
@@ -70,9 +70,10 @@ ctest --test-dir build/windows-x64 -C RelWithDebInfo --output-on-failure
 cmake --install build/windows-x64 --config RelWithDebInfo --prefix "$env:APPDATA/obs-studio/plugins"
 ```
 
-- **Automated Windows Portable Builds:** `.github/workflows/windows-portable.yml` builds native MSVC x64 `Release` DLLs against official OBS Studio `33.0.3` and matching `obs-deps` Qt6 (`2026-10-23`), runs `ctest`, checks `dumpbin /DEPENDENTS`, and packages both:
-  1. `obs-vj-deck-v<ver>-windows-x64-plugins.zip` (plugin-only drop-in bundle)
-  2. `OBS-Studio-<obs>-VJ-Deck-v<ver>-Windows-x64-Portable.zip` (full all-in-one portable OBS with `portable_mode.txt`)
+- **Automated CI Builds (Windows + Linux):** `.github/workflows/build.yml` builds native MSVC x64 `Release` DLLs against official OBS Studio `33.0.3` and matching `obs-deps` Qt6 (`2026-10-23`) AND native Linux x64 `.so` plugins on `ubuntu-24.04`, runs `ctest`, checks `dumpbin /DEPENDENTS` and `ldd -r`, and packages:
+  1. `obs-vj-deck-v<ver>-windows-x64-plugins.zip` (Windows plugin-only drop-in bundle)
+  2. `OBS-Studio-<obs>-VJ-Deck-v<ver>-Windows-x64-Portable.zip` (full all-in-one portable Windows OBS with `portable_mode.txt`)
+  3. `obs-vj-deck-v<ver>-linux-x64-plugins.{tar.gz,zip}` (Linux OBS 28+ user plugin bundle)
 - **Important ABI rule:** Do **not** cross-compile Windows `.dll`s with MinGW GCC — official Windows OBS Studio and Qt6 are built with MSVC, and C++ Qt6 plugins must match the MSVC ABI.
 
 ---

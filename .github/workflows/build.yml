@@ -1,13 +1,15 @@
-name: Build Windows Portable Edition
+name: Build & Package (Windows + Linux)
 
 on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
     inputs:
       create_release:
-        description: "Publish a GitHub Release with both Windows Portable ZIPs"
+        description: "Publish a GitHub Release with Windows & Linux packages"
         required: false
         default: false
         type: boolean
@@ -26,7 +28,86 @@ env:
   PLUGIN_VERSION: "0.1.0"
 
 jobs:
+  build-linux-x64:
+    name: Build Linux x64
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout obs-vj-deck
+        uses: actions/checkout@v4
+
+      - name: Install Build Dependencies (libobs, Qt6, Ninja)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libobs-dev \
+            qt6-base-dev \
+            libgl1-mesa-dev \
+            zip
+
+      - name: Configure, Build, and Test (Linux x64)
+        run: |
+          cmake -S . -B build-linux64 -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPACKAGE_SOURCE_SWITCHER=ON \
+            -DOBS_USER_PLUGIN_LAYOUT=ON \
+            -DBUILD_TESTING=ON
+
+          cmake --build build-linux64 --parallel
+          ctest --test-dir build-linux64 --output-on-failure
+
+      - name: Verify Shared Library Symbols
+        run: |
+          set -e
+          for lib in build-linux64/obs-vj-deck.so build-linux64/source-switcher.so; do
+            echo "=== Checking $lib ==="
+            out="$(ldd -r "$lib" 2>&1)"
+            echo "$out" | grep -E "libobs|Qt6|undefined" || true
+            if echo "$out" | grep -q "undefined symbol"; then
+              echo "ERROR: Undefined symbols found in $lib"
+              exit 1
+            fi
+            nm -D --defined-only "$lib" | grep -q "obs_module_load"
+          done
+
+      - name: Package Linux x64 Plugin Bundle
+        run: |
+          mkdir -p dist stage-linux
+          cmake --install build-linux64 --prefix "$PWD/stage-linux"
+          cp LICENSE NOTICE.md stage-linux/
+          cat <<EOF > stage-linux/README-LINUX.txt
+          OBS VJ Deck v${PLUGIN_VERSION} + Modified Source Switcher (Linux x64)
+          =====================================================================
+
+          Installation (OBS Studio 30+):
+          - Extract the contents of this archive into ~/.config/obs-studio/plugins/
+            so that you have:
+              ~/.config/obs-studio/plugins/obs-vj-deck/bin/64bit/obs-vj-deck.so
+              ~/.config/obs-studio/plugins/source-switcher/bin/64bit/source-switcher.so
+          - Restart OBS Studio and open: Docks -> VJ Deck.
+
+          Attribution & License:
+          - Licensed under GPL-2.0 (see LICENSE and NOTICE.md).
+          - Built on Exeldro's Source Switcher (https://github.com/exeldro/obs-source-switcher).
+          EOF
+
+          (cd stage-linux && tar -czf "$PWD/../dist/obs-vj-deck-v${PLUGIN_VERSION}-linux-x64-plugins.tar.gz" .)
+          (cd stage-linux && zip -qr "$PWD/../dist/obs-vj-deck-v${PLUGIN_VERSION}-linux-x64-plugins.zip" .)
+          ls -lh dist/
+
+      - name: Upload Linux Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64-packages
+          path: dist/*
+          retention-days: 30
+
   build-windows-x64:
+    name: Build Windows x64 Portable
     runs-on: windows-2022
 
     steps:
@@ -60,7 +141,6 @@ jobs:
           git clone --depth 1 --filter=blob:none --sparse --branch "$env:OBS_VERSION" https://github.com/obsproject/obs-studio.git "$work\obs-headers"
           git -C "$work\obs-headers" sparse-checkout set libobs frontend/api
 
-          # Generate Windows obsconfig.h matching OBS Studio 33.0.3
           New-Item -ItemType Directory -Force -Path "$work\gen-include" | Out-Null
           @"
           #pragma once
@@ -155,7 +235,7 @@ jobs:
           $dist = "$PWD\dist"
           New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
-          # 1. Plugin-only Portable ZIP (OBS root-merge layout: obs-plugins/64bit + data/obs-plugins)
+          # 1. Plugin-only Portable ZIP (OBS root-merge layout)
           $pluginStage = "$work\stage-plugins"
           cmake --install build-win64 --config Release --prefix "$pluginStage"
           Copy-Item LICENSE, NOTICE.md -Destination "$pluginStage" -Force
@@ -182,13 +262,9 @@ jobs:
           $portableStage = "$work\$portableDirName"
           Copy-Item -Path "$work\obs-portable" -Destination "$portableStage" -Recurse -Force
 
-          # Install obs-vj-deck + modified source-switcher directly into the portable OBS tree
           cmake --install build-win64 --config Release --prefix "$portableStage"
-
-          # Enable OBS Studio official portable mode
           New-Item -ItemType File -Path "$portableStage\portable_mode.txt" -Force | Out-Null
 
-          # Add root launcher batch script & GPL notices
           @"
           @echo off
           cd /d "%~dp0bin\64bit"
@@ -218,25 +294,39 @@ jobs:
 
           Get-ChildItem "$dist" | Format-Table Name, Length
 
-      - name: Upload Build Artifacts
+      - name: Upload Windows Build Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: windows-x64-portable-packages
           path: dist/*.zip
           retention-days: 30
 
+  publish-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-24.04
+    needs: [ build-linux-x64, build-windows-x64 ]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true)
+
+    steps:
+      - name: Download All Built Packages
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
-          name: "OBS VJ Deck ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }} (Windows Portable)"
+          name: "OBS VJ Deck ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}"
           body: |
             ## Windows x64 Portable Packages
-
             - **`OBS-Studio-${{ env.OBS_VERSION }}-VJ-Deck-v${{ env.PLUGIN_VERSION }}-Windows-x64-Portable.zip`** — Complete zero-install portable OBS Studio ${{ env.OBS_VERSION }} with **OBS VJ Deck** and our modified **Source Switcher** pre-installed (`portable_mode.txt` enabled). Unzip anywhere and run `Launch-OBS-VJ-Deck.bat`.
             - **`obs-vj-deck-v${{ env.PLUGIN_VERSION }}-windows-x64-plugins.zip`** — Plugin-only bundle (`obs-vj-deck.dll` + `source-switcher.dll` + locale data) ready to extract into an existing Windows OBS Studio installation.
 
+            ## Linux x64 Packages
+            - **`obs-vj-deck-v${{ env.PLUGIN_VERSION }}-linux-x64-plugins.tar.gz`** / **`.zip`** — Prebuilt `obs-vj-deck.so` + `source-switcher.so` in OBS 28+ user bundle layout. Extract into `~/.config/obs-studio/plugins/`.
+
             ### Attribution
             Built on [OBS Studio](https://github.com/obsproject/obs-studio) and a modified version of [Source Switcher](https://github.com/exeldro/obs-source-switcher) by [Exeldro](https://www.exeldro.com) (GPL-2.0). See `NOTICE.md` for details.
-          files: dist/*.zip
+          files: release-assets/*
