@@ -107,7 +107,7 @@ jobs:
           retention-days: 30
 
   build-windows-x64:
-    name: Build Windows x64 Portable
+    name: Build Windows x64
     runs-on: windows-2022
 
     steps:
@@ -227,7 +227,7 @@ jobs:
           Write-Host "Verifying source-switcher.dll dependencies:"
           & dumpbin /DEPENDENTS build-win64\Release\source-switcher.dll
 
-      - name: Package Both Windows Portable Editions
+      - name: Package Windows x64 Plugin Bundle
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -235,7 +235,7 @@ jobs:
           $dist = "$PWD\dist"
           New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
-          # 1. Plugin-only Portable ZIP (OBS root-merge layout)
+          # Plugin-only bundle (OBS root-merge layout: obs-plugins/64bit + data/obs-plugins)
           $pluginStage = "$work\stage-plugins"
           cmake --install build-win64 --config Release --prefix "$pluginStage"
           Copy-Item LICENSE, NOTICE.md -Destination "$pluginStage" -Force
@@ -257,47 +257,12 @@ jobs:
           $pluginZip = "$dist\obs-vj-deck-v$env:PLUGIN_VERSION-windows-x64-plugins.zip"
           Compress-Archive -Path "$pluginStage\*" -DestinationPath $pluginZip -Force
 
-          # 2. All-in-One Portable OBS Studio + VJ Deck ZIP
-          $portableDirName = "OBS-Studio-$env:OBS_VERSION-VJ-Deck-v$env:PLUGIN_VERSION-Portable"
-          $portableStage = "$work\$portableDirName"
-          Copy-Item -Path "$work\obs-portable" -Destination "$portableStage" -Recurse -Force
-
-          cmake --install build-win64 --config Release --prefix "$portableStage"
-          New-Item -ItemType File -Path "$portableStage\portable_mode.txt" -Force | Out-Null
-
-          @"
-          @echo off
-          cd /d "%~dp0bin\64bit"
-          start "" obs64.exe --portable
-          "@ | Set-Content -Encoding ASCII "$portableStage\Launch-OBS-VJ-Deck.bat"
-
-          Copy-Item LICENSE, NOTICE.md -Destination "$portableStage" -Force
-          @"
-          OBS Studio $env:OBS_VERSION + VJ Deck v$env:PLUGIN_VERSION (Windows x64 Portable Edition)
-          ========================================================================================
-
-          Quick Start:
-          1. Extract this folder anywhere (Desktop, external drive, USB stick).
-          2. Double-click `Launch-OBS-VJ-Deck.bat` (or `bin\64bit\obs64.exe`).
-             Portable mode is pre-enabled via `portable_mode.txt`, so all settings
-             and scenes stay inside this folder.
-          3. In OBS Studio, open `Docks -> VJ Deck`, click `+ Layer`, and drag & drop
-             video or image clips onto any grid cell.
-
-          Included Plugins:
-          - obs-vj-deck v$env:PLUGIN_VERSION
-          - source-switcher v0.4.4-vj (modified from Exeldro's Source Switcher; see NOTICE.md)
-          "@ | Set-Content -Encoding UTF8 "$portableStage\README-PORTABLE.txt"
-
-          $portableZip = "$dist\OBS-Studio-$env:OBS_VERSION-VJ-Deck-v$env:PLUGIN_VERSION-Windows-x64-Portable.zip"
-          Compress-Archive -Path "$portableStage" -DestinationPath $portableZip -Force
-
           Get-ChildItem "$dist" | Format-Table Name, Length
 
       - name: Upload Windows Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: windows-x64-portable-packages
+          name: windows-x64-packages
           path: dist/*.zip
           retention-days: 30
 
@@ -320,12 +285,11 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
           name: "OBS VJ Deck ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}"
           body: |
-            ## Windows x64 Portable Packages
-            - **`OBS-Studio-${{ env.OBS_VERSION }}-VJ-Deck-v${{ env.PLUGIN_VERSION }}-Windows-x64-Portable.zip`** — Complete zero-install portable OBS Studio ${{ env.OBS_VERSION }} with **OBS VJ Deck** and our modified **Source Switcher** pre-installed (`portable_mode.txt` enabled). Unzip anywhere and run `Launch-OBS-VJ-Deck.bat`.
-            - **`obs-vj-deck-v${{ env.PLUGIN_VERSION }}-windows-x64-plugins.zip`** — Plugin-only bundle (`obs-vj-deck.dll` + `source-switcher.dll` + locale data) ready to extract into an existing Windows OBS Studio installation.
+            ## Windows x64 Package
+            - **`obs-vj-deck-v${{ env.PLUGIN_VERSION }}-windows-x64-plugins.zip`** — Prebuilt `obs-vj-deck.dll` + modified `source-switcher.dll` + locale data ready to extract into your OBS Studio folder (merging `obs-plugins/` and `data/`).
 
             ## Linux x64 Packages
-            - **`obs-vj-deck-v${{ env.PLUGIN_VERSION }}-linux-x64-plugins.tar.gz`** / **`.zip`** — Prebuilt `obs-vj-deck.so` + `source-switcher.so` in OBS 28+ user bundle layout. Extract into `~/.config/obs-studio/plugins/`.
+            - **`obs-vj-deck-v${{ env.PLUGIN_VERSION }}-linux-x64-plugins.tar.gz`** / **`.zip`** — Prebuilt `obs-vj-deck.so` + modified `source-switcher.so` in OBS 28+ user bundle layout. Extract into `~/.config/obs-studio/plugins/`.
 
             ### Attribution
             Built on [OBS Studio](https://github.com/obsproject/obs-studio) and a modified version of [Source Switcher](https://github.com/exeldro/obs-source-switcher) by [Exeldro](https://www.exeldro.com) (GPL-2.0). See `NOTICE.md` for details.

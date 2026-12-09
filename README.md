@@ -12,7 +12,7 @@ This project its not designed to be used by fully capable tool for professional 
 As such, I do not intend to add any extra features, specially features that might add complexity or unstability. 
 
 ## How to use
-Install the plugin or download the pre-built portable (not recommended) according to the instructions bellow
+Install the plugin according to the instructions below.
 
 Once on OBS you can enable the VJ-Deck window by going to Docks -> VJ-Deck and checking it on.
 
@@ -30,10 +30,9 @@ From OBS you can use Effects Filters and add a Scaling/Aspect Ratio filter to al
 
 ## Prepackaged Releases (Windows & Linux)
 
-Prebuilt Windows x64 and Linux x64 packages are built automatically via GitHub Actions (`.github/workflows/build.yml`) and attached to [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases):
+Prebuilt Windows x64 and Linux x64 plugin packages are built automatically via GitHub Actions (`.github/workflows/build.yml`) and attached to [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases):
 
-- **Windows All-in-One Portable (`OBS-Studio-33.0.3-VJ-Deck-v0.1.0-Windows-x64-Portable.zip`):** Zero-install portable OBS Studio with `obs-vj-deck` and modified `source-switcher` pre-installed (`portable_mode.txt` enabled). Unzip anywhere and run `Launch-OBS-VJ-Deck.bat`.
-- **Windows Plugin-Only Bundle (`obs-vj-deck-v0.1.0-windows-x64-plugins.zip`):** Extract directly into your existing OBS Studio folder (merging `obs-plugins/` and `data/`).
+- **Windows x64 Plugin Bundle (`obs-vj-deck-v0.1.0-windows-x64-plugins.zip`):** Extract directly into your existing OBS Studio folder (merging `obs-plugins/` and `data/`).
 - **Linux x64 Plugin Bundle (`obs-vj-deck-v0.1.0-linux-x64-plugins.tar.gz` / `.zip`):** Extract into `~/.config/obs-studio/plugins/`.
 
 ## Building on Linux
