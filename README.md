@@ -1,6 +1,17 @@
 # OBS VJ Deck (`obs-vj-deck`)
 
-A minimal, dark-theme, Resolume Arena–style clip grid dock plugin for **OBS Studio**, packaged together with our enhanced **OBS Source Switcher** (`source-switcher`).
+A minimal clip-grid VJ Deck for OBS. It's basically a control layer for source-switcher that allows grid-style clip triggering.
+
+The intend of this project is to be as beginner friendly as possible, to allow simple source switching for multiple displays for a simple video feed. 
+
+## Future
+This is a fully vibecoded plugin.
+
+This project its not designed to be used by fully capable tool for professional VJ's, but more of a simple solution to let a beginner trigger clips without a way to break anything.
+
+As such, I do not intend to add any extra features, specially features that might add complexity or unstability. 
+
+
 
 ## Features
 - **Resolume-style grid:** Rows represent `source_switcher` layers in the active OBS scene (stacked top-to-bottom); columns represent clip slots.
