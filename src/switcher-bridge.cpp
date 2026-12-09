@@ -44,6 +44,60 @@ void EnsureTransitionConfigured(obs_source_t *switcher)
 	}
 }
 
+template<typename Fn>
+void VisitChildSourcesRecursive(obs_source_t *parent, std::unordered_set<obs_source_t *> &visited, const Fn &fn)
+{
+	if (!parent)
+		return;
+
+	struct EnumState {
+		std::unordered_set<obs_source_t *> *visited;
+		const Fn *fn;
+	} state{&visited, &fn};
+
+	// 1. Walk the entire OBS source tree (calls enum_all_sources recursively across switchers,
+	//    nested scenes, and groups).
+	obs_source_enum_full_tree(
+		parent,
+		[](obs_source_t *, obs_source_t *child, void *param) {
+			auto *s = static_cast<EnumState *>(param);
+			if (!child || obs_source_get_type(child) == OBS_SOURCE_TYPE_TRANSITION)
+				return;
+			if (s->visited->insert(child).second) {
+				(*s->fn)(child);
+			}
+		},
+		&state);
+
+	// 2. Also walk sources listed in source_switcher's S_SOURCES setting (catches newly
+	//    dropped clips even before deferred switcher_update has refreshed switcher->sources).
+	if (SwitcherBridge::IsSourceSwitcher(parent)) {
+		for (const std::string &name : SwitcherBridge::GetSwitcherSources(parent)) {
+			OBSSourceAutoRelease child = obs_get_source_by_name(name.c_str());
+			if (!child || obs_source_get_type(child) == OBS_SOURCE_TYPE_TRANSITION)
+				continue;
+			if (visited.insert(child.Get()).second) {
+				fn(child.Get());
+				VisitChildSourcesRecursive(child.Get(), visited, fn);
+			}
+		}
+	}
+}
+
+void ApplyAudioStateToSourceAndChildren(obs_source_t *root, float volume, bool muted)
+{
+	if (!root || obs_source_get_type(root) == OBS_SOURCE_TYPE_TRANSITION)
+		return;
+	std::unordered_set<obs_source_t *> visited;
+	visited.insert(root);
+	obs_source_set_volume(root, volume);
+	obs_source_set_muted(root, muted);
+	VisitChildSourcesRecursive(root, visited, [volume, muted](obs_source_t *child) {
+		obs_source_set_volume(child, volume);
+		obs_source_set_muted(child, muted);
+	});
+}
+
 } // namespace
 
 bool SwitcherBridge::IsSourceSwitcher(obs_source_t *source)
@@ -205,6 +259,14 @@ bool SwitcherBridge::TriggerClip(obs_source_t *switcher, const std::string &sour
 	if (!switcher || sourceName.empty())
 		return false;
 
+	// Ensure the target clip (and any nested sources) inherits the row's current volume & mute.
+	{
+		OBSSourceAutoRelease targetClip = obs_get_source_by_name(sourceName.c_str());
+		if (targetClip) {
+			ApplyAudioStateToSourceAndChildren(targetClip, GetVolume(switcher), IsMuted(switcher));
+		}
+	}
+
 	// Primary path: modified source-switcher proc_handler.
 	calldata_t cd = {};
 	calldata_set_string(&cd, "source_name", sourceName.c_str());
@@ -332,7 +394,14 @@ void SwitcherBridge::SetVolume(obs_source_t *switcher, float volume)
 {
 	if (!switcher)
 		return;
-	obs_source_set_volume(switcher, std::clamp(volume, 0.0f, 1.0f));
+	const float clamped = std::clamp(volume, 0.0f, 1.0f);
+	obs_source_set_volume(switcher, clamped);
+
+	std::unordered_set<obs_source_t *> visited;
+	visited.insert(switcher);
+	VisitChildSourcesRecursive(switcher, visited, [clamped](obs_source_t *child) {
+		obs_source_set_volume(child, clamped);
+	});
 }
 
 bool SwitcherBridge::IsMuted(obs_source_t *switcher)
@@ -347,6 +416,12 @@ void SwitcherBridge::SetMuted(obs_source_t *switcher, bool muted)
 	if (!switcher)
 		return;
 	obs_source_set_muted(switcher, muted);
+
+	std::unordered_set<obs_source_t *> visited;
+	visited.insert(switcher);
+	VisitChildSourcesRecursive(switcher, visited, [muted](obs_source_t *child) {
+		obs_source_set_muted(child, muted);
+	});
 }
 
 std::string SwitcherBridge::GenerateUniqueSourceName(const std::string &baseName)
@@ -397,6 +472,10 @@ std::string SwitcherBridge::AddDroppedFileToSwitcher(obs_source_t *switcher, con
 	OBSSourceAutoRelease newClip = obs_source_create(sourceType, uniqueName.c_str(), clipSettings, nullptr);
 	if (!newClip)
 		return {};
+
+	// Inherit the row's current volume and mute state immediately.
+	obs_source_set_volume(newClip, GetVolume(switcher));
+	obs_source_set_muted(newClip, IsMuted(switcher));
 
 	// Append the new source to switcher's S_SOURCES list.
 	OBSDataAutoRelease swSettings = obs_source_get_settings(switcher);
