@@ -158,6 +158,7 @@ void LayerRowWidget::ensureCellCount(int columnCount)
 		const int idx = static_cast<int>(cells_.size());
 		auto *cell = new ClipCellWidget(idx, this);
 		connect(cell, &ClipCellWidget::clipClicked, this, &LayerRowWidget::onClipClicked);
+		connect(cell, &ClipCellWidget::emptyCellClicked, this, &LayerRowWidget::onEjectClicked);
 		connect(cell, &ClipCellWidget::filesDropped, this, [this](int startCol, const QStringList &paths) {
 			const std::string swName = switcherName();
 			if (!swName.empty()) {

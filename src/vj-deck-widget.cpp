@@ -135,7 +135,7 @@ VJDeckWidget::VJDeckWidget(QWidget *parent) : QWidget(parent)
 	footerLayout->setSpacing(10);
 
 	auto *hint = new QLabel(
-		QStringLiteral("Click clip to trigger · Drag & drop media onto cells · Right-click cell for options"),
+		QStringLiteral("Click clip to trigger · Click empty cell to clear · Drag & drop media onto cells"),
 		footer);
 	hint->setObjectName("VJDeckHint");
 

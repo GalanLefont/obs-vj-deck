@@ -115,7 +115,7 @@ void ClipCellWidget::clearClip()
 	sourceName_.clear();
 	badge_.clear();
 	active_ = false;
-	setToolTip(QStringLiteral("Drop video or image clip here"));
+	setToolTip(QStringLiteral("Click to clear layer · Drop video or image clip here"));
 
 	loadedContainer_->hide();
 	accentBar_->hide();
@@ -184,8 +184,12 @@ QStringList ClipCellWidget::extractSupportedFiles(const QMimeData *mimeData) con
 
 void ClipCellWidget::mousePressEvent(QMouseEvent *event)
 {
-	if (event->button() == Qt::LeftButton && !sourceName_.isEmpty()) {
-		emit clipClicked(colIndex_, sourceName_);
+	if (event->button() == Qt::LeftButton) {
+		if (!sourceName_.isEmpty()) {
+			emit clipClicked(colIndex_, sourceName_);
+		} else {
+			emit emptyCellClicked(colIndex_);
+		}
 		event->accept();
 		return;
 	}
