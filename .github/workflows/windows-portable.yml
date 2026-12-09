@@ -1,0 +1,242 @@
+name: Build Windows Portable Edition
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Publish a GitHub Release with both Windows Portable ZIPs"
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: "Release tag (used when create_release is true, e.g. v0.1.0)"
+        required: false
+        default: "v0.1.0"
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  OBS_VERSION: "33.0.3"
+  OBS_DEPS_VERSION: "2026-10-23"
+  PLUGIN_VERSION: "0.1.0"
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout obs-vj-deck
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC x64 Developer Environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Download OBS Studio Portable, Qt6 SDK, and OBS Headers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\obs-work" | Out-Null
+          $work = "$env:RUNNER_TEMP\obs-work"
+
+          $obsZipUrl = "https://github.com/obsproject/obs-studio/releases/download/$env:OBS_VERSION/OBS-Studio-$env:OBS_VERSION-Windows-x64.zip"
+          $qtZipUrl  = "https://github.com/obsproject/obs-deps/releases/download/$env:OBS_DEPS_VERSION/windows-deps-qt6-$env:OBS_DEPS_VERSION-x64.zip"
+
+          Write-Host "Downloading OBS Studio $env:OBS_VERSION Portable..."
+          curl.exe -fsSL -o "$work\obs-portable.zip" "$obsZipUrl"
+          Expand-Archive -Path "$work\obs-portable.zip" -DestinationPath "$work\obs-portable" -Force
+
+          Write-Host "Downloading OBS Pre-Built Qt6 ($env:OBS_DEPS_VERSION)..."
+          curl.exe -fsSL -o "$work\qt6.zip" "$qtZipUrl"
+          Expand-Archive -Path "$work\qt6.zip" -DestinationPath "$work\qt6" -Force
+
+          Write-Host "Fetching OBS Studio $env:OBS_VERSION headers..."
+          git clone --depth 1 --filter=blob:none --sparse --branch "$env:OBS_VERSION" https://github.com/obsproject/obs-studio.git "$work\obs-headers"
+          git -C "$work\obs-headers" sparse-checkout set libobs frontend/api
+
+          # Generate Windows obsconfig.h matching OBS Studio 33.0.3
+          New-Item -ItemType Directory -Force -Path "$work\gen-include" | Out-Null
+          @"
+          #pragma once
+          #define OBS_DATA_PATH "data"
+          #define OBS_PLUGIN_PATH "obs-plugins/64bit"
+          #define OBS_PLUGIN_DESTINATION "obs-plugins/64bit"
+          #define OBS_RELEASE_CANDIDATE 0
+          #define OBS_BETA 0
+          "@ | Set-Content -Encoding ASCII "$work\gen-include\obsconfig.h"
+
+      - name: Generate MSVC Import Libraries from Official OBS DLLs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $work = "$env:RUNNER_TEMP\obs-work"
+          $obsBin = "$work\obs-portable\bin\64bit"
+          $libOut = "$work\obs-libs"
+          New-Item -ItemType Directory -Force -Path $libOut | Out-Null
+
+          function New-ImportLibFromDll {
+            param([string]$DllPath, [string]$OutLibPath)
+            $dllName = Split-Path -Leaf $DllPath
+            $defPath = [System.IO.Path]::ChangeExtension($OutLibPath, ".def")
+            $dump = & dumpbin /EXPORTS $DllPath
+            if ($LASTEXITCODE -ne 0) { throw "dumpbin failed for $DllPath" }
+
+            $exports = [System.Collections.Generic.List[string]]::new()
+            $inTable = $false
+            foreach ($line in $dump) {
+              if ($line -match '^\s*ordinal\s+hint\s+RVA\s+name') {
+                $inTable = $true
+                continue
+              }
+              if ($inTable) {
+                if ($line -match '^\s*Summary') { break }
+                if ($line -match '^\s*\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)') {
+                  $sym = $Matches[1]
+                  if ($sym -and $sym -ne '[NONAME]') {
+                    $exports.Add("    $sym")
+                  }
+                }
+              }
+            }
+
+            if ($exports.Count -lt 20) {
+              throw "Too few exports ($($exports.Count)) extracted from $DllPath"
+            }
+            Write-Host "Extracted $($exports.Count) symbols from $dllName"
+
+            $defLines = @("LIBRARY $dllName", "EXPORTS") + $exports
+            Set-Content -Encoding ASCII -Path $defPath -Value $defLines
+
+            & lib /NOLOGO /MACHINE:X64 "/DEF:$defPath" "/OUT:$OutLibPath"
+            if ($LASTEXITCODE -ne 0) { throw "lib.exe failed for $dllName" }
+          }
+
+          New-ImportLibFromDll -DllPath "$obsBin\obs.dll" -OutLibPath "$libOut\obs.lib"
+          New-ImportLibFromDll -DllPath "$obsBin\obs-frontend-api.dll" -OutLibPath "$libOut\obs-frontend-api.lib"
+
+      - name: Configure, Build, and Test (MSVC x64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $work = "$env:RUNNER_TEMP\obs-work"
+          $incDirs = "$work/obs-headers/libobs;$work/obs-headers/frontend/api;$work/gen-include" -replace '\\','/'
+          $obsLib  = "$work/obs-libs/obs.lib" -replace '\\','/'
+          $feLib   = "$work/obs-libs/obs-frontend-api.lib" -replace '\\','/'
+          $qtDir   = "$work/qt6" -replace '\\','/'
+
+          cmake -S . -B build-win64 -G "Visual Studio 17 2022" -A x64 `
+            -DOBS_SDK_INCLUDE_DIRS="$incDirs" `
+            -DOBS_LIBRARY="$obsLib" `
+            -DOBS_FRONTEND_API_LIBRARY="$feLib" `
+            -DCMAKE_PREFIX_PATH="$qtDir" `
+            -DPACKAGE_SOURCE_SWITCHER=ON `
+            -DOBS_USER_PLUGIN_LAYOUT=OFF `
+            -DBUILD_TESTING=ON
+
+          cmake --build build-win64 --config Release --parallel
+          ctest --test-dir build-win64 -C Release --output-on-failure
+
+          Write-Host "Verifying obs-vj-deck.dll dependencies:"
+          & dumpbin /DEPENDENTS build-win64\Release\obs-vj-deck.dll
+          Write-Host "Verifying source-switcher.dll dependencies:"
+          & dumpbin /DEPENDENTS build-win64\Release\source-switcher.dll
+
+      - name: Package Both Windows Portable Editions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $work = "$env:RUNNER_TEMP\obs-work"
+          $dist = "$PWD\dist"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+
+          # 1. Plugin-only Portable ZIP (OBS root-merge layout: obs-plugins/64bit + data/obs-plugins)
+          $pluginStage = "$work\stage-plugins"
+          cmake --install build-win64 --config Release --prefix "$pluginStage"
+          Copy-Item LICENSE, NOTICE.md -Destination "$pluginStage" -Force
+          @"
+          OBS VJ Deck v$env:PLUGIN_VERSION + Modified Source Switcher (Windows x64)
+          =========================================================================
+
+          Installation (OBS Studio $env:OBS_VERSION+):
+          - Extract the contents of this ZIP directly into your OBS Studio folder
+            (e.g. C:\Program Files\obs-studio\ or your OBS Portable root folder),
+            merging `obs-plugins` and `data`.
+          - Launch OBS Studio and open: Docks -> VJ Deck.
+
+          Attribution & License:
+          - Licensed under GPL-2.0 (see LICENSE and NOTICE.md).
+          - Built on Exeldro's Source Switcher (https://github.com/exeldro/obs-source-switcher).
+          "@ | Set-Content -Encoding UTF8 "$pluginStage\README-WINDOWS.txt"
+
+          $pluginZip = "$dist\obs-vj-deck-v$env:PLUGIN_VERSION-windows-x64-plugins.zip"
+          Compress-Archive -Path "$pluginStage\*" -DestinationPath $pluginZip -Force
+
+          # 2. All-in-One Portable OBS Studio + VJ Deck ZIP
+          $portableDirName = "OBS-Studio-$env:OBS_VERSION-VJ-Deck-v$env:PLUGIN_VERSION-Portable"
+          $portableStage = "$work\$portableDirName"
+          Copy-Item -Path "$work\obs-portable" -Destination "$portableStage" -Recurse -Force
+
+          # Install obs-vj-deck + modified source-switcher directly into the portable OBS tree
+          cmake --install build-win64 --config Release --prefix "$portableStage"
+
+          # Enable OBS Studio official portable mode
+          New-Item -ItemType File -Path "$portableStage\portable_mode.txt" -Force | Out-Null
+
+          # Add root launcher batch script & GPL notices
+          @"
+          @echo off
+          cd /d "%~dp0bin\64bit"
+          start "" obs64.exe --portable
+          "@ | Set-Content -Encoding ASCII "$portableStage\Launch-OBS-VJ-Deck.bat"
+
+          Copy-Item LICENSE, NOTICE.md -Destination "$portableStage" -Force
+          @"
+          OBS Studio $env:OBS_VERSION + VJ Deck v$env:PLUGIN_VERSION (Windows x64 Portable Edition)
+          ========================================================================================
+
+          Quick Start:
+          1. Extract this folder anywhere (Desktop, external drive, USB stick).
+          2. Double-click `Launch-OBS-VJ-Deck.bat` (or `bin\64bit\obs64.exe`).
+             Portable mode is pre-enabled via `portable_mode.txt`, so all settings
+             and scenes stay inside this folder.
+          3. In OBS Studio, open `Docks -> VJ Deck`, click `+ Layer`, and drag & drop
+             video or image clips onto any grid cell.
+
+          Included Plugins:
+          - obs-vj-deck v$env:PLUGIN_VERSION
+          - source-switcher v0.4.4-vj (modified from Exeldro's Source Switcher; see NOTICE.md)
+          "@ | Set-Content -Encoding UTF8 "$portableStage\README-PORTABLE.txt"
+
+          $portableZip = "$dist\OBS-Studio-$env:OBS_VERSION-VJ-Deck-v$env:PLUGIN_VERSION-Windows-x64-Portable.zip"
+          Compress-Archive -Path "$portableStage" -DestinationPath $portableZip -Force
+
+          Get-ChildItem "$dist" | Format-Table Name, Length
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-portable-packages
+          path: dist/*.zip
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          name: "OBS VJ Deck ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }} (Windows Portable)"
+          body: |
+            ## Windows x64 Portable Packages
+
+            - **`OBS-Studio-${{ env.OBS_VERSION }}-VJ-Deck-v${{ env.PLUGIN_VERSION }}-Windows-x64-Portable.zip`** — Complete zero-install portable OBS Studio ${{ env.OBS_VERSION }} with **OBS VJ Deck** and our modified **Source Switcher** pre-installed (`portable_mode.txt` enabled). Unzip anywhere and run `Launch-OBS-VJ-Deck.bat`.
+            - **`obs-vj-deck-v${{ env.PLUGIN_VERSION }}-windows-x64-plugins.zip`** — Plugin-only bundle (`obs-vj-deck.dll` + `source-switcher.dll` + locale data) ready to extract into an existing Windows OBS Studio installation.
+
+            ### Attribution
+            Built on [OBS Studio](https://github.com/obsproject/obs-studio) and a modified version of [Source Switcher](https://github.com/exeldro/obs-source-switcher) by [Exeldro](https://www.exeldro.com) (GPL-2.0). See `NOTICE.md` for details.
+          files: dist/*.zip

@@ -10,6 +10,13 @@ A minimal, dark-theme, Resolume Arena–style clip grid dock plugin for **OBS St
 - **Column triggers & Row eject:** Click `COL 1..N` to launch an entire column across all rows, or `×` to clear a row.
 - **Persistent grid layout:** Sparse column positions save directly inside your OBS Scene Collection JSON.
 
+## Prepackaged Windows Portable Edition
+
+Prebuilt Windows x64 packages are built automatically via GitHub Actions (`.github/workflows/windows-portable.yml`) against official **OBS Studio 33.0.3** and attached to [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases):
+
+- **All-in-One Portable Edition (`OBS-Studio-33.0.3-VJ-Deck-v0.1.0-Windows-x64-Portable.zip`):** Zero-install portable OBS Studio with `obs-vj-deck` and modified `source-switcher` pre-installed (`portable_mode.txt` enabled). Unzip anywhere and run `Launch-OBS-VJ-Deck.bat`.
+- **Plugin-Only Portable Bundle (`obs-vj-deck-v0.1.0-windows-x64-plugins.zip`):** Extract directly into your existing OBS Studio folder (merging `obs-plugins/` and `data/`).
+
 ## Building on Linux
 
 Prerequisites: `cmake`, `ninja`, C++20 compiler, `obs-studio` dev headers (`libobs`, `obs-frontend-api`), `Qt6` (`Core`, `Gui`, `Widgets`).

@@ -37,10 +37,31 @@ endif()
 # ---------------------------------------------------------------------------
 # OBS Studio & Qt6 dependencies
 # ---------------------------------------------------------------------------
+# Optional direct SDK override (used by Windows CI linking directly against
+# official OBS Studio Portable DLL import libs + headers).
+set(OBS_SDK_INCLUDE_DIRS "" CACHE STRING "Optional explicit include directories for libobs and obs-frontend-api")
+set(OBS_LIBRARY "" CACHE FILEPATH "Optional explicit path to libobs import library (obs.lib)")
+set(OBS_FRONTEND_API_LIBRARY "" CACHE FILEPATH "Optional explicit path to obs-frontend-api import library")
+
+if(OBS_SDK_INCLUDE_DIRS AND OBS_LIBRARY AND OBS_FRONTEND_API_LIBRARY)
+  add_library(OBS::libobs INTERFACE IMPORTED)
+  set_target_properties(OBS::libobs PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "${OBS_SDK_INCLUDE_DIRS}"
+    INTERFACE_LINK_LIBRARIES "${OBS_LIBRARY}"
+    INTERFACE_COMPILE_DEFINITIONS "HAVE_OBSCONFIG_H"
+  )
+  add_library(OBS::obs-frontend-api INTERFACE IMPORTED)
+  set_target_properties(OBS::obs-frontend-api PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "${OBS_SDK_INCLUDE_DIRS}"
+    INTERFACE_LINK_LIBRARIES "${OBS_FRONTEND_API_LIBRARY};OBS::libobs"
+  )
+  message(STATUS "Using explicit OBS SDK: ${OBS_LIBRARY} & ${OBS_FRONTEND_API_LIBRARY}")
+endif()
+
 # On Linux distros like Arch, libobsConfig.cmake hard-requires SIMDe even for
 # plugins that don't use SIMD headers. Prefer pkg-config on UNIX when present,
 # and always use standard CMake find_package(libobs) on Windows/macOS/SDK builds.
-if(UNIX AND NOT APPLE)
+if(NOT TARGET OBS::libobs AND UNIX AND NOT APPLE)
   find_package(PkgConfig QUIET)
   if(PKG_CONFIG_FOUND)
     pkg_check_modules(PC_LIBOBS QUIET libobs)
