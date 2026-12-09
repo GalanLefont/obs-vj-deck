@@ -46,6 +46,26 @@ void TestTimeAndFormatting()
 	EXPECT(vjdeck::FormatTransitionSeconds(1250) == "1.25s");
 }
 
+void TestVolumeCurve()
+{
+	EXPECT(vjdeck::SliderPercentToVolumeGain(-10) == 0.0f);
+	EXPECT(vjdeck::SliderPercentToVolumeGain(0) == 0.0f);
+	EXPECT(vjdeck::SliderPercentToVolumeGain(100) == 1.0f);
+	EXPECT(vjdeck::SliderPercentToVolumeGain(150) == 1.0f);
+
+	// 50% cubic taper = 0.125 (~ -18 dB)
+	const float midGain = vjdeck::SliderPercentToVolumeGain(50);
+	EXPECT(midGain > 0.124f && midGain < 0.126f);
+
+	// Round-trip accuracy across the full 0..100 slider range
+	for (int pct = 0; pct <= 100; ++pct) {
+		const float g = vjdeck::SliderPercentToVolumeGain(pct);
+		EXPECT(vjdeck::VolumeGainToSliderPercent(g) == pct);
+	}
+	EXPECT(vjdeck::VolumeGainToSliderPercent(-0.5f) == 0);
+	EXPECT(vjdeck::VolumeGainToSliderPercent(2.0f) == 100);
+}
+
 void TestSparseGridReconcileAndRename()
 {
 	vjdeck::DeckLayoutState state;
@@ -82,6 +102,7 @@ int main()
 {
 	TestFileClassification();
 	TestTimeAndFormatting();
+	TestVolumeCurve();
 	TestSparseGridReconcileAndRename();
 
 	if (g_failures > 0) {

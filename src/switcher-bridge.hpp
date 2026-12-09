@@ -36,6 +36,11 @@ public:
 	static float GetOpacity(obs_source_t *switcher);
 	static void SetOpacity(obs_source_t *switcher, float opacity01);
 
+	static float GetVolume(obs_source_t *switcher);
+	static void SetVolume(obs_source_t *switcher, float volume);
+	static bool IsMuted(obs_source_t *switcher);
+	static void SetMuted(obs_source_t *switcher, bool muted);
+
 	// Creates an OBS ffmpeg_source or image_source from filePath, registers it into switcher's
 	// sources list, and safely hands off ownership until switcher_update takes its ref.
 	// Returns the newly created OBS source name (empty string on failure).

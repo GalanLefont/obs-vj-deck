@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <unordered_set>
 
@@ -113,6 +114,27 @@ std::string FormatTransitionSeconds(int durationMs)
 		std::snprintf(buf, sizeof(buf), "%.2fs", static_cast<double>(durationMs) / 1000.0);
 	}
 	return std::string(buf);
+}
+
+float SliderPercentToVolumeGain(int percent)
+{
+	const int clamped = std::clamp(percent, 0, 100);
+	if (clamped == 0)
+		return 0.0f;
+	if (clamped == 100)
+		return 1.0f;
+	const float norm = static_cast<float>(clamped) / 100.0f;
+	return norm * norm * norm;
+}
+
+int VolumeGainToSliderPercent(float gain)
+{
+	const float clamped = std::clamp(gain, 0.0f, 1.0f);
+	if (clamped <= 0.0f)
+		return 0;
+	if (clamped >= 1.0f)
+		return 100;
+	return std::clamp(static_cast<int>(std::lround(std::cbrt(clamped) * 100.0f)), 0, 100);
 }
 
 void ReconcileRowSlots(DeckRowLayout &layout, const std::vector<std::string> &switcherSources, int &columnCount)

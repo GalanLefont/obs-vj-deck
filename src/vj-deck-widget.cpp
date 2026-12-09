@@ -94,7 +94,7 @@ VJDeckWidget::VJDeckWidget(QWidget *parent) : QWidget(parent)
 	colBarLayout->setContentsMargins(6, 0, 6, 0);
 	colBarLayout->setSpacing(6);
 
-	auto *spacer = new QLabel(QStringLiteral("SOURCE SWITCHER   OP / TR"), colHeaderBar_);
+	auto *spacer = new QLabel(QStringLiteral("SOURCE SWITCHER   OP / TR / VOL"), colHeaderBar_);
 	spacer->setObjectName("VJColSpacer");
 	spacer->setFixedWidth(LayerRowWidget::kControlPanelWidth);
 	colBarLayout->addWidget(spacer);

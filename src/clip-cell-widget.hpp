@@ -14,7 +14,7 @@ class ClipCellWidget : public QFrame {
 
 public:
 	static constexpr int kCellWidth = 114;
-	static constexpr int kCellHeight = 68;
+	static constexpr int kCellHeight = 82;
 
 	explicit ClipCellWidget(int colIndex, QWidget *parent = nullptr);
 

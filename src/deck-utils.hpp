@@ -36,6 +36,10 @@ int64_t ComputeSwitcherTimeForIndex(size_t index, bool timeSwitch, int64_t timeS
 
 std::string FormatTransitionSeconds(int durationMs);
 
+// Perceptual cubic taper between UI slider percent [0..100] and linear OBS volume gain [0.0..1.0].
+float SliderPercentToVolumeGain(int percent);
+int VolumeGainToSliderPercent(float gain);
+
 // Keeps sparse column assignments in sync with a switcher's current S_SOURCES list:
 // - Removes slots whose source is no longer in switcherSources
 // - Auto-assigns newly discovered switcherSources to the first free columns

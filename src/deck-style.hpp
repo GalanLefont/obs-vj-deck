@@ -161,8 +161,35 @@ QLabel#VJSliderValue {
     font-size: 10px;
 }
 
+QLabel#VJSliderValue[muted="true"] {
+    color: #ef4444;
+    font-weight: 600;
+}
+
+QPushButton#VJMuteBtn {
+    background-color: #16181e;
+    border: 1px solid #2d323e;
+    border-radius: 3px;
+    color: #6b7385;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 0px;
+}
+
+QPushButton#VJMuteBtn:hover {
+    border-color: #464e62;
+    color: #e4e7ee;
+}
+
+QPushButton#VJMuteBtn:checked {
+    background-color: rgba(239, 68, 68, 0.22);
+    border-color: #ef4444;
+    color: #ef4444;
+}
+
 QSlider#VJOpacitySlider::groove:horizontal,
-QSlider#VJTransitionSlider::groove:horizontal {
+QSlider#VJTransitionSlider::groove:horizontal,
+QSlider#VJVolumeSlider::groove:horizontal {
     height: 4px;
     background: #101216;
     border-radius: 2px;
@@ -194,6 +221,28 @@ QSlider#VJTransitionSlider::handle:horizontal {
     height: 12px;
     margin: -4px 0;
     border-radius: 2px;
+}
+
+QSlider#VJVolumeSlider::sub-page:horizontal {
+    background: #8a5b14;
+    border-radius: 2px;
+}
+
+QSlider#VJVolumeSlider::handle:horizontal {
+    background: #f59e0b;
+    border: 1px solid #0f1013;
+    width: 10px;
+    height: 12px;
+    margin: -4px 0;
+    border-radius: 2px;
+}
+
+QSlider#VJVolumeSlider[muted="true"]::sub-page:horizontal {
+    background: #3b2628;
+}
+
+QSlider#VJVolumeSlider[muted="true"]::handle:horizontal {
+    background: #7f4448;
 }
 
 QFrame#VJClipCell[cellState="empty"] {

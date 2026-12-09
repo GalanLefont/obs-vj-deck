@@ -321,6 +321,34 @@ void SwitcherBridge::SetOpacity(obs_source_t *switcher, float opacity01)
 	obs_source_update(filter, settings);
 }
 
+float SwitcherBridge::GetVolume(obs_source_t *switcher)
+{
+	if (!switcher)
+		return 1.0f;
+	return std::clamp(obs_source_get_volume(switcher), 0.0f, 1.0f);
+}
+
+void SwitcherBridge::SetVolume(obs_source_t *switcher, float volume)
+{
+	if (!switcher)
+		return;
+	obs_source_set_volume(switcher, std::clamp(volume, 0.0f, 1.0f));
+}
+
+bool SwitcherBridge::IsMuted(obs_source_t *switcher)
+{
+	if (!switcher)
+		return false;
+	return obs_source_muted(switcher);
+}
+
+void SwitcherBridge::SetMuted(obs_source_t *switcher, bool muted)
+{
+	if (!switcher)
+		return;
+	obs_source_set_muted(switcher, muted);
+}
+
 std::string SwitcherBridge::GenerateUniqueSourceName(const std::string &baseName)
 {
 	const std::string cleanBase = baseName.empty() ? "Clip" : baseName;

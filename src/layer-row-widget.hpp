@@ -45,6 +45,9 @@ private:
 	void ensureCellCount(int columnCount);
 	void onOpacitySliderChanged(int value);
 	void onTransitionSliderChanged(int value);
+	void onVolumeSliderChanged(int value);
+	void onMuteToggled(bool muted);
+	void applyMuteVisual(bool muted, int volumePct);
 	void onEjectClicked();
 	void onClipClicked(int colIndex, const QString &sourceName);
 
@@ -57,6 +60,10 @@ private:
 
 	QSlider *transitionSlider_ = nullptr;
 	QLabel *transitionValLabel_ = nullptr;
+
+	QPushButton *muteBtn_ = nullptr;
+	QSlider *volumeSlider_ = nullptr;
+	QLabel *volumeValLabel_ = nullptr;
 
 	QHBoxLayout *cellsLayout_ = nullptr;
 	std::vector<ClipCellWidget *> cells_;

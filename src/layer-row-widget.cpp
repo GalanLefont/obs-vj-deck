@@ -9,6 +9,7 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QSlider>
+#include <QStyle>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -102,6 +103,30 @@ LayerRowWidget::LayerRowWidget(obs_source_t *switcher, QWidget *parent) : QFrame
 	slidersGrid->addWidget(transitionSlider_, 1, 1);
 	slidersGrid->addWidget(transitionValLabel_, 1, 2);
 
+	// Audio Volume + Mute row (0..100%)
+	muteBtn_ = new QPushButton(QStringLiteral("M"), ctrlPanel);
+	muteBtn_->setObjectName("VJMuteBtn");
+	muteBtn_->setCheckable(true);
+	muteBtn_->setFixedSize(20, 16);
+	muteBtn_->setCursor(Qt::PointingHandCursor);
+	muteBtn_->setToolTip(QStringLiteral("Mute / Unmute layer audio"));
+	connect(muteBtn_, &QPushButton::toggled, this, &LayerRowWidget::onMuteToggled);
+
+	volumeSlider_ = new QSlider(Qt::Horizontal, ctrlPanel);
+	volumeSlider_->setObjectName("VJVolumeSlider");
+	volumeSlider_->setRange(0, 100);
+	volumeSlider_->setValue(100);
+	volumeSlider_->setToolTip(QStringLiteral("Layer Audio Volume"));
+	connect(volumeSlider_, &QSlider::valueChanged, this, &LayerRowWidget::onVolumeSliderChanged);
+
+	volumeValLabel_ = new QLabel(QStringLiteral("100%"), ctrlPanel);
+	volumeValLabel_->setObjectName("VJSliderValue");
+	volumeValLabel_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+
+	slidersGrid->addWidget(muteBtn_, 2, 0, Qt::AlignLeft | Qt::AlignVCenter);
+	slidersGrid->addWidget(volumeSlider_, 2, 1);
+	slidersGrid->addWidget(volumeValLabel_, 2, 2);
+
 	ctrlLayout->addLayout(slidersGrid);
 	rowLayout->addWidget(ctrlPanel, 0);
 
@@ -193,6 +218,19 @@ void LayerRowWidget::syncFromObs(const DeckRowLayout &rowLayout, int columnCount
 		transitionValLabel_->setText(QString::fromStdString(FormatTransitionSeconds(durMs)));
 	}
 
+	const bool muted = SwitcherBridge::IsMuted(sw);
+	int volPct = volumeSlider_->value();
+	if (!volumeSlider_->isSliderDown()) {
+		volPct = VolumeGainToSliderPercent(SwitcherBridge::GetVolume(sw));
+		const QSignalBlocker blocker(volumeSlider_);
+		volumeSlider_->setValue(volPct);
+	}
+	{
+		const QSignalBlocker blocker(muteBtn_);
+		muteBtn_->setChecked(muted);
+	}
+	applyMuteVisual(muted, volPct);
+
 	ensureCellCount(columnCount);
 
 	const std::string activeName = SwitcherBridge::GetActiveSourceName(sw);
@@ -242,6 +280,24 @@ void LayerRowWidget::pollActiveState()
 			transitionValLabel_->setText(QString::fromStdString(FormatTransitionSeconds(durMs)));
 		}
 	}
+
+	const bool muted = SwitcherBridge::IsMuted(sw);
+	int volPct = volumeSlider_->value();
+	bool volChanged = false;
+	if (!volumeSlider_->isSliderDown()) {
+		const int obsVolPct = VolumeGainToSliderPercent(SwitcherBridge::GetVolume(sw));
+		if (volPct != obsVolPct) {
+			volPct = obsVolPct;
+			const QSignalBlocker blocker(volumeSlider_);
+			volumeSlider_->setValue(volPct);
+			volChanged = true;
+		}
+	}
+	if (muteBtn_->isChecked() != muted || volChanged) {
+		const QSignalBlocker blocker(muteBtn_);
+		muteBtn_->setChecked(muted);
+		applyMuteVisual(muted, volPct);
+	}
 }
 
 bool LayerRowWidget::triggerColumn(int colIndex)
@@ -281,6 +337,53 @@ void LayerRowWidget::onTransitionSliderChanged(int value)
 	SwitcherBridge::SetTransitionDurationMs(sw, durationMs);
 	emit statusMessage(
 		QStringLiteral("[%1] Transition %2").arg(QString::fromUtf8(obs_source_get_name(sw)), formatted));
+}
+
+void LayerRowWidget::applyMuteVisual(bool muted, int volumePct)
+{
+	volumeSlider_->setProperty("muted", muted);
+	volumeSlider_->style()->unpolish(volumeSlider_);
+	volumeSlider_->style()->polish(volumeSlider_);
+	volumeSlider_->update();
+
+	volumeValLabel_->setProperty("muted", muted);
+	volumeValLabel_->setText(muted ? QStringLiteral("MUTE") : (QString::number(volumePct) + "%"));
+	volumeValLabel_->style()->unpolish(volumeValLabel_);
+	volumeValLabel_->style()->polish(volumeValLabel_);
+	volumeValLabel_->update();
+}
+
+void LayerRowWidget::onVolumeSliderChanged(int value)
+{
+	OBSSource sw = lockSwitcher();
+	if (!sw)
+		return;
+
+	// Moving the volume slider above 0 automatically unmutes for responsive live mixing.
+	if (value > 0 && muteBtn_->isChecked()) {
+		const QSignalBlocker blocker(muteBtn_);
+		muteBtn_->setChecked(false);
+		SwitcherBridge::SetMuted(sw, false);
+	}
+
+	const bool muted = muteBtn_->isChecked();
+	applyMuteVisual(muted, value);
+	SwitcherBridge::SetVolume(sw, SliderPercentToVolumeGain(value));
+	emit statusMessage(
+		QStringLiteral("[%1] Volume %2%").arg(QString::fromUtf8(obs_source_get_name(sw))).arg(value));
+}
+
+void LayerRowWidget::onMuteToggled(bool muted)
+{
+	applyMuteVisual(muted, volumeSlider_->value());
+	OBSSource sw = lockSwitcher();
+	if (!sw)
+		return;
+
+	SwitcherBridge::SetMuted(sw, muted);
+	emit statusMessage(QStringLiteral("[%1] %2")
+				   .arg(QString::fromUtf8(obs_source_get_name(sw)),
+					muted ? QStringLiteral("Muted") : QStringLiteral("Unmuted")));
 }
 
 void LayerRowWidget::onEjectClicked()
