@@ -4,6 +4,36 @@ A minimal clip-grid VJ Deck for OBS. It's basically a control layer for source-s
 
 The intend of this project is to be as beginner friendly as possible, to allow simple source switching for multiple displays for a simple video feed. 
 
+## How to use
+
+1. Install the plugin according to the instructions below.
+2. Once on OBS you can enable the **VJ-Deck** window by going to **Docks -> VJ-Deck** and checking it on.
+3. The **VJ-Deck** window will appear, press **`+Layer`** to add a new **Source Switcher** source and **`Sync`** to update and detect manually added layers.
+
+> From OBS you can use **Effects Filters** and add a **Scaling/Aspect Ratio** filter to allow you to transform the layer freely.
+
+### Plugin Installation Guide
+
+Download the latest plugin bundle for your operating system from [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases). Each package includes both **`obs-vj-deck`** and the bundled modified **`source-switcher`** plugin.
+
+#### Windows (64-bit)
+1. Download `obs-vj-deck-v0.1.0-windows-x64-plugins.zip` from [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases).
+2. Close **OBS Studio** if it is currently running.
+3. Extract the contents of the ZIP directly into your OBS Studio installation folder (default: `C:\Program Files\obs-studio\`), merging the `obs-plugins\` and `data\` folders when prompted.
+   - If you use a portable OBS Studio folder, extract into the root of that folder instead.
+4. Start **OBS Studio** and enable the dock under **Docks -> VJ Deck**.
+
+#### Linux (64-bit)
+1. Download `obs-vj-deck-v0.1.0-linux-x64-plugins.tar.gz` (or `.zip`) from [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases).
+2. Close **OBS Studio** if it is currently running.
+3. Extract the archive into your OBS user plugins directory (`~/.config/obs-studio/plugins/`):
+   ```bash
+   mkdir -p ~/.config/obs-studio/plugins
+   tar -xzf obs-vj-deck-v0.1.0-linux-x64-plugins.tar.gz -C ~/.config/obs-studio/plugins
+   ```
+   - If you run OBS via Flatpak, extract into `~/.var/app/com.obsproject.Studio/config/obs-studio/plugins/` instead.
+4. Start **OBS Studio** and enable the dock under **Docks -> VJ Deck**.
+
 ## Future
 This is a fully vibecoded plugin.
 
@@ -11,14 +41,6 @@ This project its not designed to be used by fully capable tool for professional 
 
 As such, I do not intend to add any extra features, specially features that might add complexity or unstability. 
 
-## How to use
-Install the plugin according to the instructions below.
-
-Once on OBS you can enable the VJ-Deck window by going to Docks -> VJ-Deck and checking it on.
-
-The VJ-Deck window will appear, press +Layer to add a new Source Switcher source and Sync to update and detect manually added layers.
-
-From OBS you can use Effects Filters and add a Scaling/Aspect Ratio filter to allow you to transform the layer freely.
 
 ## Features
 - **Resolume-style grid:** Rows represent `source_switcher` layers in the active OBS scene (stacked top-to-bottom); columns represent clip slots.
