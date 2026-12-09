@@ -37,7 +37,7 @@ Download the latest plugin bundle for your operating system from [GitHub Release
 ## Future
 This is a fully vibecoded plugin.
 
-This project its not designed to be used by fully capable tool for professional VJ's, but more of a simple solution to let a beginner trigger clips without a way to break anything.
+This project its not designed to be used as a fully capable tool for professional VJ's, but more of a simple solution to let a beginner trigger clips without a way to break anything.
 
 As such, I do not intend to add any extra features, specially features that might add complexity or unstability. 
 
