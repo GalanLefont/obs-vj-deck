@@ -1,0 +1,65 @@
+#pragma once
+
+#include "deck-utils.hpp"
+
+#include <obs.hpp>
+
+#include <QFrame>
+#include <QString>
+#include <QStringList>
+#include <vector>
+
+class QHBoxLayout;
+class QLabel;
+class QPushButton;
+class QSlider;
+
+namespace vjdeck {
+
+class ClipCellWidget;
+
+class LayerRowWidget : public QFrame {
+	Q_OBJECT
+
+public:
+	static constexpr int kControlPanelWidth = 218;
+	static constexpr int kMaxTransitionMs = 5000;
+	static constexpr int kTransitionStepMs = 50;
+
+	explicit LayerRowWidget(obs_source_t *switcher, QWidget *parent = nullptr);
+	~LayerRowWidget() override = default;
+
+	std::string switcherName() const;
+	OBSSource lockSwitcher() const;
+
+	void syncFromObs(const DeckRowLayout &rowLayout, int columnCount);
+	void pollActiveState();
+	bool triggerColumn(int colIndex);
+
+signals:
+	void filesDroppedOnRow(const QString &switcherName, int startCol, const QStringList &filePaths);
+	void removeClipFromRow(const QString &switcherName, int colIndex, const QString &clipName);
+	void statusMessage(const QString &msg);
+
+private:
+	void ensureCellCount(int columnCount);
+	void onOpacitySliderChanged(int value);
+	void onTransitionSliderChanged(int value);
+	void onEjectClicked();
+	void onClipClicked(int colIndex, const QString &sourceName);
+
+	OBSWeakSource weakSwitcher_;
+	QLabel *nameLabel_ = nullptr;
+	QPushButton *ejectBtn_ = nullptr;
+
+	QSlider *opacitySlider_ = nullptr;
+	QLabel *opacityValLabel_ = nullptr;
+
+	QSlider *transitionSlider_ = nullptr;
+	QLabel *transitionValLabel_ = nullptr;
+
+	QHBoxLayout *cellsLayout_ = nullptr;
+	std::vector<ClipCellWidget *> cells_;
+};
+
+} // namespace vjdeck

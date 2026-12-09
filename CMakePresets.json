@@ -1,0 +1,56 @@
+{
+  "version": 4,
+  "configurePresets": [
+    {
+      "name": "linux-x64",
+      "displayName": "Linux x64 (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-x64",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "PACKAGE_SOURCE_SWITCHER": "ON",
+        "OBS_USER_PLUGIN_LAYOUT": "ON",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/release/linux-x64"
+      }
+    },
+    {
+      "name": "windows-x64",
+      "displayName": "Windows x64 (Visual Studio 2022)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/windows-x64",
+      "cacheVariables": {
+        "PACKAGE_SOURCE_SWITCHER": "ON",
+        "OBS_USER_PLUGIN_LAYOUT": "ON",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/release/windows-x64"
+      }
+    },
+    {
+      "name": "windows-x64-ninja",
+      "displayName": "Windows x64 (Ninja + MSVC)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows-x64-ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "PACKAGE_SOURCE_SWITCHER": "ON",
+        "OBS_USER_PLUGIN_LAYOUT": "ON",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/release/windows-x64"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "linux-x64",
+      "configurePreset": "linux-x64"
+    },
+    {
+      "name": "windows-x64",
+      "configurePreset": "windows-x64",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "windows-x64-ninja",
+      "configurePreset": "windows-x64-ninja"
+    }
+  ]
+}

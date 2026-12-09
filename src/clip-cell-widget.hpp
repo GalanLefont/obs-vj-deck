@@ -1,0 +1,63 @@
+#pragma once
+
+#include <QFrame>
+#include <QString>
+#include <QStringList>
+
+class QLabel;
+class QMimeData;
+
+namespace vjdeck {
+
+class ClipCellWidget : public QFrame {
+	Q_OBJECT
+
+public:
+	static constexpr int kCellWidth = 114;
+	static constexpr int kCellHeight = 68;
+
+	explicit ClipCellWidget(int colIndex, QWidget *parent = nullptr);
+
+	int columnIndex() const { return colIndex_; }
+	const QString &sourceName() const { return sourceName_; }
+	bool isEmpty() const { return sourceName_.isEmpty(); }
+	bool isActive() const { return active_; }
+
+	void setClip(const QString &sourceName, const QString &badge, bool active);
+	void clearClip();
+	void setActive(bool active);
+
+signals:
+	void clipClicked(int colIndex, const QString &sourceName);
+	void filesDropped(int colIndex, const QStringList &filePaths);
+	void removeClipRequested(int colIndex, const QString &sourceName);
+	void openPropertiesRequested(const QString &sourceName);
+	void toggleLoopRequested(const QString &sourceName, bool looping);
+
+protected:
+	void mousePressEvent(QMouseEvent *event) override;
+	void contextMenuEvent(QContextMenuEvent *event) override;
+	void dragEnterEvent(QDragEnterEvent *event) override;
+	void dragLeaveEvent(QDragLeaveEvent *event) override;
+	void dropEvent(QDropEvent *event) override;
+
+private:
+	void refreshVisualState();
+	void setDragOver(bool dragOver);
+	QStringList extractSupportedFiles(const QMimeData *mimeData) const;
+
+	int colIndex_ = 0;
+	QString sourceName_;
+	QString badge_;
+	bool active_ = false;
+	bool dragOver_ = false;
+
+	QWidget *loadedContainer_ = nullptr;
+	QLabel *plusLabel_ = nullptr;
+	QLabel *badgeLabel_ = nullptr;
+	QLabel *dotLabel_ = nullptr;
+	QLabel *nameLabel_ = nullptr;
+	QFrame *accentBar_ = nullptr;
+};
+
+} // namespace vjdeck
