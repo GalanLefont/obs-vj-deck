@@ -11,7 +11,14 @@ This project its not designed to be used by fully capable tool for professional 
 
 As such, I do not intend to add any extra features, specially features that might add complexity or unstability. 
 
+## How to use
+Install the plugin or download the pre-built portable (not recommended) according to the instructions bellow
 
+Once on OBS you can enable the VJ-Deck window by going to Docks -> VJ-Deck and checking it on.
+
+The VJ-Deck window will appear, press +Layer to add a new Source Switcher source and Sync to update and detect manually added layers.
+
+From OBS you can use Effects Filters and add a Scaling/Aspect Ratio filter to allow you to transform the layer freely.
 
 ## Features
 - **Resolume-style grid:** Rows represent `source_switcher` layers in the active OBS scene (stacked top-to-bottom); columns represent clip slots.
