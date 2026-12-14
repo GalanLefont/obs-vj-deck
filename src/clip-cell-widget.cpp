@@ -28,6 +28,7 @@ public:
 	explicit ThumbnailCanvas(QWidget *parent = nullptr) : QWidget(parent)
 	{
 		setAttribute(Qt::WA_StyledBackground, false);
+		setMinimumHeight(40);
 	}
 
 	void setPixmap(const QPixmap &pixmap)
@@ -102,36 +103,14 @@ ClipCellWidget::ClipCellWidget(int colIndex, QWidget *parent) : QFrame(parent), 
 	plusLabel_->setAlignment(Qt::AlignCenter);
 	rootLayout->addWidget(plusLabel_, 1);
 
-	// Loaded clip container
+	// Loaded clip container: pure thumbnail above seamless clip name bar (no badges, dots, or separator lines)
 	loadedContainer_ = new QWidget(this);
 	auto *loadedLayout = new QVBoxLayout(loadedContainer_);
 	loadedLayout->setContentsMargins(0, 0, 0, 0);
 	loadedLayout->setSpacing(0);
 
-	// Upper thumbnail area fills the gap cleanly above the name bar
 	thumbCanvas_ = new ThumbnailCanvas(loadedContainer_);
-	auto *thumbOverlay = new QVBoxLayout(thumbCanvas_);
-	thumbOverlay->setContentsMargins(5, 4, 5, 4);
-	thumbOverlay->setSpacing(0);
 
-	auto *topRow = new QHBoxLayout();
-	topRow->setContentsMargins(0, 0, 0, 0);
-	topRow->setSpacing(4);
-
-	badgeLabel_ = new QLabel("VID", thumbCanvas_);
-	badgeLabel_->setObjectName("VJCellBadge");
-
-	dotLabel_ = new QLabel(thumbCanvas_);
-	dotLabel_->setObjectName("VJCellDot");
-
-	topRow->addWidget(badgeLabel_, 0, Qt::AlignLeft | Qt::AlignTop);
-	topRow->addStretch(1);
-	topRow->addWidget(dotLabel_, 0, Qt::AlignRight | Qt::AlignTop);
-
-	thumbOverlay->addLayout(topRow);
-	thumbOverlay->addStretch(1);
-
-	// Solid dark footer strip keeps clip name 100% readable
 	footerBar_ = new QFrame(loadedContainer_);
 	footerBar_->setObjectName("VJCellFooter");
 	footerBar_->setFixedHeight(21);
@@ -149,14 +128,10 @@ ClipCellWidget::ClipCellWidget(int colIndex, QWidget *parent) : QFrame(parent), 
 
 	rootLayout->addWidget(loadedContainer_, 1);
 
-	accentBar_ = new QFrame(this);
-	accentBar_->setObjectName("VJCellAccentBar");
-	rootLayout->addWidget(accentBar_);
-
 	clearClip();
 }
 
-void ClipCellWidget::setClip(const QString &sourceName, const QString &badge, bool active, const QPixmap &thumbnail)
+void ClipCellWidget::setClip(const QString &sourceName, bool active, const QPixmap &thumbnail)
 {
 	if (sourceName.isEmpty()) {
 		clearClip();
@@ -165,10 +140,7 @@ void ClipCellWidget::setClip(const QString &sourceName, const QString &badge, bo
 
 	const bool changedSource = (sourceName_ != sourceName);
 	sourceName_ = sourceName;
-	badge_ = badge.isEmpty() ? QStringLiteral("SRC") : badge;
 	active_ = active;
-
-	badgeLabel_->setText(badge_);
 
 	const QFontMetrics fm(nameLabel_->font());
 	const QString elided = fm.elidedText(sourceName_, Qt::ElideRight, kCellWidth - 14);
@@ -183,7 +155,6 @@ void ClipCellWidget::setClip(const QString &sourceName, const QString &badge, bo
 
 	plusLabel_->hide();
 	loadedContainer_->show();
-	accentBar_->show();
 	refreshVisualState();
 }
 
@@ -197,7 +168,6 @@ void ClipCellWidget::setThumbnail(const QPixmap &thumbnail)
 void ClipCellWidget::clearClip()
 {
 	sourceName_.clear();
-	badge_.clear();
 	active_ = false;
 	if (thumbCanvas_) {
 		thumbCanvas_->clear();
@@ -205,7 +175,6 @@ void ClipCellWidget::clearClip()
 	setToolTip(QStringLiteral("Click to clear layer · Drag & drop or right-click to add clips"));
 
 	loadedContainer_->hide();
-	accentBar_->hide();
 	plusLabel_->show();
 	refreshVisualState();
 }
@@ -229,17 +198,8 @@ void ClipCellWidget::refreshVisualState()
 	setProperty("dragOver", dragOver_);
 	Repolish(this);
 
-	badgeLabel_->setProperty("active", active_);
-	Repolish(badgeLabel_);
-
-	dotLabel_->setProperty("active", active_);
-	Repolish(dotLabel_);
-
 	footerBar_->setProperty("active", active_);
 	Repolish(footerBar_);
-
-	accentBar_->setProperty("active", active_);
-	Repolish(accentBar_);
 }
 
 void ClipCellWidget::setDragOver(bool dragOver)

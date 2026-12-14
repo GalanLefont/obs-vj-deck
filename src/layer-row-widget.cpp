@@ -258,10 +258,9 @@ void LayerRowWidget::syncFromObs(const DeckRowLayout &rowLayout, int columnCount
 		} else {
 			const std::string &clipName = it->second;
 			const bool isActive = (!activeName.empty() && activeName == clipName);
-			const QString badge = QString::fromStdString(SwitcherBridge::GetClipBadge(clipName));
 			const QString clipNameQ = QString::fromUtf8(clipName.c_str());
 			const QPixmap thumb = thumbnailCache_ ? thumbnailCache_->thumbnailForSource(clipNameQ) : QPixmap();
-			cells_[static_cast<size_t>(c)]->setClip(clipNameQ, badge, isActive, thumb);
+			cells_[static_cast<size_t>(c)]->setClip(clipNameQ, isActive, thumb);
 		}
 	}
 }

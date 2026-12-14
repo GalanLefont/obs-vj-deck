@@ -26,7 +26,7 @@ public:
 	bool isEmpty() const { return sourceName_.isEmpty(); }
 	bool isActive() const { return active_; }
 
-	void setClip(const QString &sourceName, const QString &badge, bool active, const QPixmap &thumbnail = {});
+	void setClip(const QString &sourceName, bool active, const QPixmap &thumbnail = {});
 	void setThumbnail(const QPixmap &thumbnail);
 	void clearClip();
 	void setActive(bool active);
@@ -55,7 +55,6 @@ private:
 
 	int colIndex_ = 0;
 	QString sourceName_;
-	QString badge_;
 	bool active_ = false;
 	bool dragOver_ = false;
 
@@ -63,10 +62,7 @@ private:
 	ThumbnailCanvas *thumbCanvas_ = nullptr;
 	QFrame *footerBar_ = nullptr;
 	QLabel *plusLabel_ = nullptr;
-	QLabel *badgeLabel_ = nullptr;
-	QLabel *dotLabel_ = nullptr;
 	QLabel *nameLabel_ = nullptr;
-	QFrame *accentBar_ = nullptr;
 };
 
 } // namespace vjdeck

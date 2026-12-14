@@ -19,9 +19,8 @@ namespace vjdeck {
 
 namespace {
 
-constexpr int kProbePollIntervalMs = 45;
-constexpr qint64 kProbeTimeoutMs = 2500;
-constexpr int kMinReadyTicksBeforeCapture = 2;
+constexpr int kProbePollIntervalMs = 60;
+constexpr qint64 kProbeTimeoutMs = 2000;
 
 QImage CropToFill(const QImage &src, int targetW, int targetH)
 {
@@ -32,24 +31,6 @@ QImage CropToFill(const QImage &src, int targetW, int targetH)
 	const int x = std::max(0, (scaled.width() - targetW) / 2);
 	const int y = std::max(0, (scaled.height() - targetH) / 2);
 	return scaled.copy(x, y, std::min(targetW, scaled.width()), std::min(targetH, scaled.height()));
-}
-
-bool HasVisiblePixels(const QImage &img)
-{
-	if (img.isNull() || img.width() <= 0 || img.height() <= 0)
-		return false;
-	// Sample a 5x5 grid across the image to check if non-black/non-transparent content exists.
-	const int stepX = std::max(1, img.width() / 6);
-	const int stepY = std::max(1, img.height() / 6);
-	for (int y = stepY; y < img.height(); y += stepY) {
-		for (int x = stepX; x < img.width(); x += stepX) {
-			const QRgb px = img.pixel(x, y);
-			if (qAlpha(px) > 10 && (qRed(px) > 6 || qGreen(px) > 6 || qBlue(px) > 6)) {
-				return true;
-			}
-		}
-	}
-	return false;
 }
 
 struct GraphicsCaptureTask {
@@ -141,7 +122,7 @@ QPixmap ThumbnailCache::thumbnailForSource(const QString &sourceName)
 	if (!id)
 		return {};
 
-	// Path 1: Static/animated image file -> direct Qt decode (fast, zero GPU roundtrip).
+	// Path 1: Static/animated image file -> direct Qt decode (instant, zero GPU overhead).
 	if (std::strcmp(id, "image_source") == 0 && !fileQ.isEmpty()) {
 		QPixmap pm = loadImageThumbnail(fileQ);
 		if (!pm.isNull()) {
@@ -152,9 +133,8 @@ QPixmap ThumbnailCache::thumbnailForSource(const QString &sourceName)
 		return {};
 	}
 
-	// Path 2: Local video file -> queued private muted ffmpeg_source probe.
+	// Path 2: Local video file -> single-keyframe preload via private muted ffmpeg_source.
 	if (std::strcmp(id, "ffmpeg_source") == 0 && !fileQ.isEmpty()) {
-		// If the actual clip source is already actively decoded, grab its frame immediately!
 		if (obs_source_get_width(src) > 0 && obs_source_get_height(src) > 0) {
 			pendingKeys_.insert(key);
 			captureSourceOnGraphicsThread(src, sourceName, key, false);
@@ -169,7 +149,7 @@ QPixmap ThumbnailCache::thumbnailForSource(const QString &sourceName)
 		return {};
 	}
 
-	// Path 3: Any other OBS source (camera, browser, color, scene, text, etc.) with active dimensions.
+	// Path 3: Any other active OBS source (camera, browser, color, scene, text, etc.).
 	if (obs_source_get_width(src) > 0 && obs_source_get_height(src) > 0) {
 		pendingKeys_.insert(key);
 		captureSourceOnGraphicsThread(src, sourceName, key, false);
@@ -211,14 +191,19 @@ void ThumbnailCache::startNextVideoJob()
 			continue;
 		}
 
+		// With restart_on_activate=true, close_when_inactive=false, looping=true:
+		// obs-ffmpeg opens the file, decodes ONLY 1 single keyframe into async_preload_frame,
+		// and immediately sleeps (0% CPU, no continuous video playback).
 		OBSDataAutoRelease settings = obs_data_create();
 		const std::string pathUtf8 = activeJob_.filePath.toUtf8().toStdString();
 		obs_data_set_bool(settings, "is_local_file", true);
 		obs_data_set_string(settings, "local_file", pathUtf8.c_str());
 		obs_data_set_bool(settings, "looping", true);
-		obs_data_set_bool(settings, "restart_on_activate", false);
+		obs_data_set_bool(settings, "restart_on_activate", true);
 		obs_data_set_bool(settings, "close_when_inactive", false);
 		obs_data_set_bool(settings, "clear_on_media_end", false);
+		obs_data_set_int(settings, "buffering_mb", 2);
+		obs_data_set_int(settings, "speed_percent", 100);
 		obs_data_set_bool(settings, "hw_decode", false);
 		obs_data_set_bool(settings, "log_changes", false);
 
@@ -235,7 +220,6 @@ void ThumbnailCache::startNextVideoJob()
 
 		activeProbe_ = OBSSource(probe.Get());
 		hasActiveJob_ = true;
-		readyTicks_ = 0;
 		captureInFlight_ = false;
 		probeTimer_.restart();
 		pollTimer_->start();
@@ -256,23 +240,15 @@ void ThumbnailCache::pollActiveVideoProbe()
 	if (captureInFlight_)
 		return;
 
-	const uint32_t w = obs_source_get_width(activeProbe_);
-	const uint32_t h = obs_source_get_height(activeProbe_);
-
-	if (w > 0 && h > 0) {
-		++readyTicks_;
-		if (readyTicks_ >= kMinReadyTicksBeforeCapture) {
-			captureInFlight_ = true;
-			captureSourceOnGraphicsThread(activeProbe_, activeJob_.sourceName, activeJob_.cacheKey, true);
-			return;
-		}
-	}
-
 	if (probeTimer_.elapsed() >= kProbeTimeoutMs) {
 		pendingKeys_.remove(activeJob_.cacheKey);
 		failedKeys_.insert(activeJob_.cacheKey);
 		finishActiveVideoJob();
+		return;
 	}
+
+	captureInFlight_ = true;
+	captureSourceOnGraphicsThread(activeProbe_, activeJob_.sourceName, activeJob_.cacheKey, true);
 }
 
 void ThumbnailCache::finishActiveVideoJob()
@@ -280,7 +256,6 @@ void ThumbnailCache::finishActiveVideoJob()
 	activeProbe_ = nullptr;
 	hasActiveJob_ = false;
 	captureInFlight_ = false;
-	readyTicks_ = 0;
 
 	if (alive_ && alive_->load() && !videoQueue_.empty()) {
 		startNextVideoJob();
@@ -309,27 +284,37 @@ void ThumbnailCache::captureSourceOnGraphicsThread(obs_source_t *source, const Q
 		[](void *param) {
 			std::unique_ptr<GraphicsCaptureTask> t(static_cast<GraphicsCaptureTask *>(param));
 			QImage captured;
+			bool sourceHadFrame = false;
 
 			if (t->alive && t->alive->load() && t->source) {
+				if (t->isActiveProbe) {
+					obs_source_show_preloaded_video(t->source);
+				}
+
 				const uint32_t srcW = obs_source_get_width(t->source);
 				const uint32_t srcH = obs_source_get_height(t->source);
 
 				if (srcW > 0 && srcH > 0) {
-					// Compute cover-scaled render target size capped to 2x cell size.
+					sourceHadFrame = true;
 					const double scaleX = static_cast<double>(kThumbWidth) / static_cast<double>(srcW);
 					const double scaleY = static_cast<double>(kThumbHeight) / static_cast<double>(srcH);
 					const double scale = std::max(scaleX, scaleY);
-					const uint32_t dstW = std::clamp(
-						static_cast<uint32_t>(srcW * scale + 0.5), 16u, 512u);
-					const uint32_t dstH = std::clamp(
-						static_cast<uint32_t>(srcH * scale + 0.5), 16u, 512u);
+					const uint32_t dstW =
+						std::clamp(static_cast<uint32_t>(srcW * scale + 0.5), 16u, 512u);
+					const uint32_t dstH =
+						std::clamp(static_cast<uint32_t>(srcH * scale + 0.5), 16u, 512u);
 
-					gs_texrender_t *texrender = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
-					gs_stagesurf_t *stagesurf = gs_stagesurface_create(dstW, dstH, GS_RGBA);
+					const enum gs_color_space space = GS_CS_SRGB;
+					const enum gs_color_format format = gs_get_format_from_space(space);
+
+					obs_enter_graphics();
+
+					gs_texrender_t *texrender = gs_texrender_create(format, GS_ZS_NONE);
+					gs_stagesurf_t *stagesurf = gs_stagesurface_create(dstW, dstH, format);
 
 					if (texrender && stagesurf) {
 						gs_texrender_reset(texrender);
-						if (gs_texrender_begin(texrender, dstW, dstH)) {
+						if (gs_texrender_begin_with_color_space(texrender, dstW, dstH, space)) {
 							vec4 clearColor;
 							vec4_zero(&clearColor);
 							gs_clear(GS_CLEAR_COLOR, &clearColor, 0.0f, 0);
@@ -339,14 +324,16 @@ void ThumbnailCache::captureSourceOnGraphicsThread(obs_source_t *source, const Q
 							gs_matrix_push();
 							gs_blend_state_push();
 
-							gs_set_viewport(0, 0, static_cast<int>(dstW),
-									static_cast<int>(dstH));
 							gs_ortho(0.0f, static_cast<float>(srcW), 0.0f,
 								 static_cast<float>(srcH), -100.0f, 100.0f);
+							gs_set_viewport(0, 0, static_cast<int>(dstW),
+									static_cast<int>(dstH));
 							gs_matrix_identity();
-							gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
+							gs_blend_function(GS_BLEND_ONE, GS_BLEND_ZERO);
 
+							obs_source_inc_showing(t->source);
 							obs_source_video_render(t->source);
+							obs_source_dec_showing(t->source);
 
 							gs_blend_state_pop();
 							gs_matrix_pop();
@@ -361,9 +348,11 @@ void ThumbnailCache::captureSourceOnGraphicsThread(obs_source_t *source, const Q
 								uint8_t *data = nullptr;
 								uint32_t linesize = 0;
 								if (gs_stagesurface_map(stagesurf, &data, &linesize)) {
+									// OBS SDR video textures use opaque RGBX (alpha channel
+									// may be 0 on YUV->RGB output); match OBS ScreenshotObj.
 									QImage img(static_cast<int>(dstW),
 										   static_cast<int>(dstH),
-										   QImage::Format_RGBA8888);
+										   QImage::Format_RGBX8888);
 									const size_t rowBytes =
 										static_cast<size_t>(dstW) * 4u;
 									for (uint32_t y = 0; y < dstH; ++y) {
@@ -386,10 +375,20 @@ void ThumbnailCache::captureSourceOnGraphicsThread(obs_source_t *source, const Q
 						gs_stagesurface_destroy(stagesurf);
 					if (texrender)
 						gs_texrender_destroy(texrender);
+
+					obs_leave_graphics();
+
+					if (!captured.isNull()) {
+						blog(LOG_INFO, "[obs-vj-deck] captured thumbnail for '%s' (%ux%u -> %dx%d)",
+						     t->sourceName.toUtf8().constData(), srcW, srcH,
+						     captured.width(), captured.height());
+					} else {
+						blog(LOG_WARNING, "[obs-vj-deck] failed to capture thumbnail for '%s' (%ux%u)",
+						     t->sourceName.toUtf8().constData(), srcW, srcH);
+					}
 				}
 			}
 
-			// Release source ref on graphics thread before bouncing to Qt thread.
 			t->source = nullptr;
 
 			if (!t->alive || !t->alive->load() || !t->owner)
@@ -403,17 +402,15 @@ void ThumbnailCache::captureSourceOnGraphicsThread(obs_source_t *source, const Q
 
 			QMetaObject::invokeMethod(
 				owner.data(),
-				[owner, aliveFlag, srcName, key, probeJob, captured]() {
+				[owner, aliveFlag, srcName, key, probeJob, sourceHadFrame, captured]() {
 					if (!aliveFlag || !aliveFlag->load() || !owner)
 						return;
 
-					// If a video starts on a pure black fade-in frame and we still have
-					// probe budget left, wait a few more ticks for a visible frame!
-					if (probeJob && owner->hasActiveJob_ && owner->activeJob_.cacheKey == key &&
-					    !HasVisiblePixels(captured) &&
-					    owner->probeTimer_.elapsed() < kProbeTimeoutMs - 400) {
+					// Probe still decoding its single preloaded keyframe — wait for next timer tick.
+					if (probeJob && !sourceHadFrame && owner->hasActiveJob_ &&
+					    owner->activeJob_.cacheKey == key &&
+					    owner->probeTimer_.elapsed() < kProbeTimeoutMs) {
 						owner->captureInFlight_ = false;
-						owner->readyTicks_ = 0;
 						return;
 					}
 

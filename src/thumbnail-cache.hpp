@@ -61,7 +61,6 @@ private:
 	VideoJob activeJob_;
 	OBSSource activeProbe_;
 	QElapsedTimer probeTimer_;
-	int readyTicks_ = 0;
 	bool captureInFlight_ = false;
 
 	QTimer *pollTimer_ = nullptr;
