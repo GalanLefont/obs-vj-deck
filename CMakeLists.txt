@@ -117,6 +117,8 @@ add_library(obs-vj-deck MODULE
   src/plugin-main.cpp
   src/switcher-bridge.hpp
   src/switcher-bridge.cpp
+  src/thumbnail-cache.hpp
+  src/thumbnail-cache.cpp
   src/deck-style.hpp
   src/clip-cell-widget.hpp
   src/clip-cell-widget.cpp

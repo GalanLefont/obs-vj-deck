@@ -13,11 +13,64 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QPainter>
+#include <QPaintEvent>
 #include <QStyle>
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace vjdeck {
+
+class ThumbnailCanvas : public QWidget {
+public:
+	explicit ThumbnailCanvas(QWidget *parent = nullptr) : QWidget(parent)
+	{
+		setAttribute(Qt::WA_StyledBackground, false);
+	}
+
+	void setPixmap(const QPixmap &pixmap)
+	{
+		pixmap_ = pixmap;
+		update();
+	}
+
+	void clear()
+	{
+		if (!pixmap_.isNull()) {
+			pixmap_ = QPixmap();
+			update();
+		}
+	}
+
+protected:
+	void paintEvent(QPaintEvent *) override
+	{
+		QPainter p(this);
+		p.fillRect(rect(), QColor(0x16, 0x19, 0x20));
+		if (pixmap_.isNull())
+			return;
+
+		p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+		const QSize dstSize = size();
+		const QSize srcSize = pixmap_.size();
+		if (srcSize.width() <= 0 || srcSize.height() <= 0 || dstSize.width() <= 0 || dstSize.height() <= 0)
+			return;
+
+		// Center-crop fill so the thumbnail covers the full gap cleanly with no letterboxing.
+		const double scale = std::max(static_cast<double>(dstSize.width()) / srcSize.width(),
+					      static_cast<double>(dstSize.height()) / srcSize.height());
+		const int drawW = static_cast<int>(srcSize.width() * scale + 0.5);
+		const int drawH = static_cast<int>(srcSize.height() * scale + 0.5);
+		const int drawX = (dstSize.width() - drawW) / 2;
+		const int drawY = (dstSize.height() - drawH) / 2;
+		p.drawPixmap(QRect(drawX, drawY, drawW, drawH), pixmap_);
+	}
+
+private:
+	QPixmap pixmap_;
+};
 
 namespace {
 
@@ -52,30 +105,47 @@ ClipCellWidget::ClipCellWidget(int colIndex, QWidget *parent) : QFrame(parent), 
 	// Loaded clip container
 	loadedContainer_ = new QWidget(this);
 	auto *loadedLayout = new QVBoxLayout(loadedContainer_);
-	loadedLayout->setContentsMargins(7, 6, 7, 5);
-	loadedLayout->setSpacing(4);
+	loadedLayout->setContentsMargins(0, 0, 0, 0);
+	loadedLayout->setSpacing(0);
+
+	// Upper thumbnail area fills the gap cleanly above the name bar
+	thumbCanvas_ = new ThumbnailCanvas(loadedContainer_);
+	auto *thumbOverlay = new QVBoxLayout(thumbCanvas_);
+	thumbOverlay->setContentsMargins(5, 4, 5, 4);
+	thumbOverlay->setSpacing(0);
 
 	auto *topRow = new QHBoxLayout();
 	topRow->setContentsMargins(0, 0, 0, 0);
 	topRow->setSpacing(4);
 
-	badgeLabel_ = new QLabel("VID", loadedContainer_);
+	badgeLabel_ = new QLabel("VID", thumbCanvas_);
 	badgeLabel_->setObjectName("VJCellBadge");
 
-	dotLabel_ = new QLabel(loadedContainer_);
+	dotLabel_ = new QLabel(thumbCanvas_);
 	dotLabel_->setObjectName("VJCellDot");
 
-	topRow->addWidget(badgeLabel_, 0, Qt::AlignLeft | Qt::AlignVCenter);
+	topRow->addWidget(badgeLabel_, 0, Qt::AlignLeft | Qt::AlignTop);
 	topRow->addStretch(1);
-	topRow->addWidget(dotLabel_, 0, Qt::AlignRight | Qt::AlignVCenter);
+	topRow->addWidget(dotLabel_, 0, Qt::AlignRight | Qt::AlignTop);
 
-	nameLabel_ = new QLabel(loadedContainer_);
+	thumbOverlay->addLayout(topRow);
+	thumbOverlay->addStretch(1);
+
+	// Solid dark footer strip keeps clip name 100% readable
+	footerBar_ = new QFrame(loadedContainer_);
+	footerBar_->setObjectName("VJCellFooter");
+	footerBar_->setFixedHeight(21);
+	auto *footerLayout = new QHBoxLayout(footerBar_);
+	footerLayout->setContentsMargins(6, 0, 6, 0);
+	footerLayout->setSpacing(0);
+
+	nameLabel_ = new QLabel(footerBar_);
 	nameLabel_->setObjectName("VJCellName");
 	nameLabel_->setWordWrap(false);
+	footerLayout->addWidget(nameLabel_, 1, Qt::AlignVCenter);
 
-	loadedLayout->addLayout(topRow);
-	loadedLayout->addStretch(1);
-	loadedLayout->addWidget(nameLabel_);
+	loadedLayout->addWidget(thumbCanvas_, 1);
+	loadedLayout->addWidget(footerBar_, 0);
 
 	rootLayout->addWidget(loadedContainer_, 1);
 
@@ -86,13 +156,14 @@ ClipCellWidget::ClipCellWidget(int colIndex, QWidget *parent) : QFrame(parent), 
 	clearClip();
 }
 
-void ClipCellWidget::setClip(const QString &sourceName, const QString &badge, bool active)
+void ClipCellWidget::setClip(const QString &sourceName, const QString &badge, bool active, const QPixmap &thumbnail)
 {
 	if (sourceName.isEmpty()) {
 		clearClip();
 		return;
 	}
 
+	const bool changedSource = (sourceName_ != sourceName);
 	sourceName_ = sourceName;
 	badge_ = badge.isEmpty() ? QStringLiteral("SRC") : badge;
 	active_ = active;
@@ -100,9 +171,15 @@ void ClipCellWidget::setClip(const QString &sourceName, const QString &badge, bo
 	badgeLabel_->setText(badge_);
 
 	const QFontMetrics fm(nameLabel_->font());
-	const QString elided = fm.elidedText(sourceName_, Qt::ElideRight, kCellWidth - 16);
+	const QString elided = fm.elidedText(sourceName_, Qt::ElideRight, kCellWidth - 14);
 	nameLabel_->setText(elided);
 	setToolTip(sourceName_);
+
+	if (!thumbnail.isNull()) {
+		thumbCanvas_->setPixmap(thumbnail);
+	} else if (changedSource) {
+		thumbCanvas_->clear();
+	}
 
 	plusLabel_->hide();
 	loadedContainer_->show();
@@ -110,11 +187,21 @@ void ClipCellWidget::setClip(const QString &sourceName, const QString &badge, bo
 	refreshVisualState();
 }
 
+void ClipCellWidget::setThumbnail(const QPixmap &thumbnail)
+{
+	if (sourceName_.isEmpty() || !thumbCanvas_)
+		return;
+	thumbCanvas_->setPixmap(thumbnail);
+}
+
 void ClipCellWidget::clearClip()
 {
 	sourceName_.clear();
 	badge_.clear();
 	active_ = false;
+	if (thumbCanvas_) {
+		thumbCanvas_->clear();
+	}
 	setToolTip(QStringLiteral("Click to clear layer · Drop video or image clip here"));
 
 	loadedContainer_->hide();
@@ -147,6 +234,9 @@ void ClipCellWidget::refreshVisualState()
 
 	dotLabel_->setProperty("active", active_);
 	Repolish(dotLabel_);
+
+	footerBar_->setProperty("active", active_);
+	Repolish(footerBar_);
 
 	accentBar_->setProperty("active", active_);
 	Repolish(accentBar_);

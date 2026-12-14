@@ -1,6 +1,7 @@
 #include "layer-row-widget.hpp"
 #include "clip-cell-widget.hpp"
 #include "switcher-bridge.hpp"
+#include "thumbnail-cache.hpp"
 
 #include <QFontMetrics>
 #include <QGridLayout>
@@ -17,7 +18,8 @@
 
 namespace vjdeck {
 
-LayerRowWidget::LayerRowWidget(obs_source_t *switcher, QWidget *parent) : QFrame(parent)
+LayerRowWidget::LayerRowWidget(obs_source_t *switcher, ThumbnailCache *thumbnailCache, QWidget *parent)
+	: QFrame(parent), thumbnailCache_(thumbnailCache)
 {
 	setObjectName("VJLayerRow");
 	if (switcher) {
@@ -243,7 +245,9 @@ void LayerRowWidget::syncFromObs(const DeckRowLayout &rowLayout, int columnCount
 			const std::string &clipName = it->second;
 			const bool isActive = (!activeName.empty() && activeName == clipName);
 			const QString badge = QString::fromStdString(SwitcherBridge::GetClipBadge(clipName));
-			cells_[static_cast<size_t>(c)]->setClip(QString::fromUtf8(clipName.c_str()), badge, isActive);
+			const QString clipNameQ = QString::fromUtf8(clipName.c_str());
+			const QPixmap thumb = thumbnailCache_ ? thumbnailCache_->thumbnailForSource(clipNameQ) : QPixmap();
+			cells_[static_cast<size_t>(c)]->setClip(clipNameQ, badge, isActive, thumb);
 		}
 	}
 }
@@ -298,6 +302,17 @@ void LayerRowWidget::pollActiveState()
 		const QSignalBlocker blocker(muteBtn_);
 		muteBtn_->setChecked(muted);
 		applyMuteVisual(muted, volPct);
+	}
+}
+
+void LayerRowWidget::applyThumbnail(const QString &sourceName, const QPixmap &pixmap)
+{
+	if (sourceName.isEmpty() || pixmap.isNull())
+		return;
+	for (ClipCellWidget *cell : cells_) {
+		if (!cell->isEmpty() && cell->sourceName() == sourceName) {
+			cell->setThumbnail(pixmap);
+		}
 	}
 }
 

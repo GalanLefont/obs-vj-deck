@@ -3,6 +3,7 @@
 #include "deck-style.hpp"
 #include "layer-row-widget.hpp"
 #include "switcher-bridge.hpp"
+#include "thumbnail-cache.hpp"
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -148,6 +149,10 @@ VJDeckWidget::VJDeckWidget(QWidget *parent) : QWidget(parent)
 	footerLayout->addWidget(statusLabel_);
 	rootLayout->addWidget(footer);
 
+	// Thumbnail generator / cache (images via Qt, videos via muted private ffmpeg_source probe)
+	thumbnailCache_ = new ThumbnailCache(this);
+	connect(thumbnailCache_, &ThumbnailCache::thumbnailReady, this, &VJDeckWidget::onThumbnailReady);
+
 	// Lightweight active-state sync timer (keeps highlight synced if triggered externally)
 	pollTimer_ = new QTimer(this);
 	pollTimer_->setInterval(250);
@@ -170,6 +175,10 @@ void VJDeckWidget::shutdown()
 
 	if (pollTimer_) {
 		pollTimer_->stop();
+	}
+
+	if (thumbnailCache_) {
+		thumbnailCache_->shutdown();
 	}
 
 	pendingKeepAlive_.clear();
@@ -257,7 +266,7 @@ void VJDeckWidget::rebuildFromScene()
 			continue;
 		const std::string swName(namePtr);
 
-		auto *rowWidget = new LayerRowWidget(sw, this);
+		auto *rowWidget = new LayerRowWidget(sw, thumbnailCache_, this);
 		connect(rowWidget, &LayerRowWidget::filesDroppedOnRow, this, &VJDeckWidget::onFilesDroppedOnRow);
 		connect(rowWidget, &LayerRowWidget::removeClipFromRow, this, &VJDeckWidget::onRemoveClipFromRow);
 		connect(rowWidget, &LayerRowWidget::statusMessage, this, &VJDeckWidget::setStatus);
@@ -292,6 +301,9 @@ void VJDeckWidget::handleSourceRenamed(const QString &oldName, const QString &ne
 {
 	if (shuttingDown_)
 		return;
+	if (thumbnailCache_) {
+		thumbnailCache_->invalidateSource(oldName);
+	}
 	RenameSourceInLayout(layoutState_, oldName.toUtf8().toStdString(), newName.toUtf8().toStdString());
 	rebuildFromScene();
 }
@@ -439,7 +451,20 @@ void VJDeckWidget::onRemoveClipFromRow(const QString &switcherName, int colIndex
 		}
 	}
 
+	if (thumbnailCache_) {
+		thumbnailCache_->invalidateSource(clipName);
+	}
+
 	setStatus(QStringLiteral("[%1] Removed \"%2\"").arg(switcherName, clipName));
+}
+
+void VJDeckWidget::onThumbnailReady(const QString &sourceName, const QPixmap &pixmap)
+{
+	if (shuttingDown_)
+		return;
+	for (LayerRowWidget *row : rowWidgets_) {
+		row->applyThumbnail(sourceName, pixmap);
+	}
 }
 
 void VJDeckWidget::saveToObsData(obs_data_t *saveData) const

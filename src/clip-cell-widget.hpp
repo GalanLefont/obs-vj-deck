@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QFrame>
+#include <QPixmap>
 #include <QString>
 #include <QStringList>
 
@@ -8,6 +9,8 @@ class QLabel;
 class QMimeData;
 
 namespace vjdeck {
+
+class ThumbnailCanvas;
 
 class ClipCellWidget : public QFrame {
 	Q_OBJECT
@@ -23,7 +26,8 @@ public:
 	bool isEmpty() const { return sourceName_.isEmpty(); }
 	bool isActive() const { return active_; }
 
-	void setClip(const QString &sourceName, const QString &badge, bool active);
+	void setClip(const QString &sourceName, const QString &badge, bool active, const QPixmap &thumbnail = {});
+	void setThumbnail(const QPixmap &thumbnail);
 	void clearClip();
 	void setActive(bool active);
 
@@ -54,6 +58,8 @@ private:
 	bool dragOver_ = false;
 
 	QWidget *loadedContainer_ = nullptr;
+	ThumbnailCanvas *thumbCanvas_ = nullptr;
+	QFrame *footerBar_ = nullptr;
 	QLabel *plusLabel_ = nullptr;
 	QLabel *badgeLabel_ = nullptr;
 	QLabel *dotLabel_ = nullptr;

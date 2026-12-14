@@ -11,6 +11,7 @@
 
 class QHBoxLayout;
 class QLabel;
+class QPixmap;
 class QPushButton;
 class QTimer;
 class QVBoxLayout;
@@ -18,6 +19,7 @@ class QVBoxLayout;
 namespace vjdeck {
 
 class LayerRowWidget;
+class ThumbnailCache;
 
 class VJDeckWidget : public QWidget {
 	Q_OBJECT
@@ -48,8 +50,10 @@ private:
 	void onColumnHeaderClicked(int colIndex);
 	void onFilesDroppedOnRow(const QString &switcherName, int startCol, const QStringList &filePaths);
 	void onRemoveClipFromRow(const QString &switcherName, int colIndex, const QString &clipName);
+	void onThumbnailReady(const QString &sourceName, const QPixmap &pixmap);
 
 	DeckLayoutState layoutState_;
+	ThumbnailCache *thumbnailCache_ = nullptr;
 
 	QLabel *metaLabel_ = nullptr;
 	QLabel *statusLabel_ = nullptr;

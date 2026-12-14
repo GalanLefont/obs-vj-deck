@@ -50,6 +50,7 @@ public:
 	static bool RemoveSourceFromSwitcher(obs_source_t *switcher, const std::string &sourceName);
 
 	static std::string GetClipBadge(const std::string &sourceName);
+	static std::string GetClipFilePath(const std::string &sourceName);
 	static bool IsVideoClip(const std::string &sourceName);
 	static bool IsClipLooping(const std::string &sourceName);
 	static void SetClipLooping(const std::string &sourceName, bool looping);

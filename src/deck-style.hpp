@@ -285,8 +285,8 @@ QLabel#VJCellPlus {
 }
 
 QLabel#VJCellBadge {
-    background-color: #14171d;
-    color: #6b7385;
+    background-color: rgba(15, 16, 19, 0.80);
+    color: #b4bccd;
     border-radius: 2px;
     padding: 1px 4px;
     font-size: 9px;
@@ -294,7 +294,7 @@ QLabel#VJCellBadge {
 }
 
 QLabel#VJCellBadge[active="true"] {
-    background-color: rgba(34, 197, 94, 0.22);
+    background-color: rgba(16, 36, 24, 0.88);
     color: #22c55e;
 }
 
@@ -311,9 +311,20 @@ QLabel#VJCellDot[active="true"] {
     background-color: #22c55e;
 }
 
+QFrame#VJCellFooter {
+    background-color: #1c1f27;
+    border-top: 1px solid #262a34;
+}
+
+QFrame#VJCellFooter[active="true"] {
+    background-color: #192921;
+    border-top: 1px solid rgba(34, 197, 94, 0.45);
+}
+
 QLabel#VJCellName {
     color: #e4e7ee;
     font-size: 11px;
+    background-color: transparent;
 }
 
 QFrame#VJCellAccentBar {

@@ -554,6 +554,36 @@ std::string SwitcherBridge::GetClipBadge(const std::string &sourceName)
 	return "SRC";
 }
 
+std::string SwitcherBridge::GetClipFilePath(const std::string &sourceName)
+{
+	if (sourceName.empty())
+		return {};
+
+	OBSSourceAutoRelease src = obs_get_source_by_name(sourceName.c_str());
+	if (!src)
+		return {};
+
+	const char *id = obs_source_get_id(src);
+	if (!id)
+		return {};
+
+	OBSDataAutoRelease settings = obs_source_get_settings(src);
+	if (!settings)
+		return {};
+
+	if (std::strcmp(id, "image_source") == 0) {
+		const char *path = obs_data_get_string(settings, "file");
+		return path ? std::string(path) : std::string();
+	}
+	if (std::strcmp(id, "ffmpeg_source") == 0) {
+		if (obs_data_get_bool(settings, "is_local_file")) {
+			const char *path = obs_data_get_string(settings, "local_file");
+			return path ? std::string(path) : std::string();
+		}
+	}
+	return {};
+}
+
 bool SwitcherBridge::IsVideoClip(const std::string &sourceName)
 {
 	if (sourceName.empty())

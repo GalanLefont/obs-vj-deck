@@ -5,6 +5,7 @@
 #include <obs.hpp>
 
 #include <QFrame>
+#include <QPixmap>
 #include <QString>
 #include <QStringList>
 #include <vector>
@@ -17,6 +18,7 @@ class QSlider;
 namespace vjdeck {
 
 class ClipCellWidget;
+class ThumbnailCache;
 
 class LayerRowWidget : public QFrame {
 	Q_OBJECT
@@ -26,7 +28,7 @@ public:
 	static constexpr int kMaxTransitionMs = 5000;
 	static constexpr int kTransitionStepMs = 50;
 
-	explicit LayerRowWidget(obs_source_t *switcher, QWidget *parent = nullptr);
+	explicit LayerRowWidget(obs_source_t *switcher, ThumbnailCache *thumbnailCache, QWidget *parent = nullptr);
 	~LayerRowWidget() override = default;
 
 	std::string switcherName() const;
@@ -34,6 +36,7 @@ public:
 
 	void syncFromObs(const DeckRowLayout &rowLayout, int columnCount);
 	void pollActiveState();
+	void applyThumbnail(const QString &sourceName, const QPixmap &pixmap);
 	bool triggerColumn(int colIndex);
 
 signals:
@@ -52,6 +55,7 @@ private:
 	void onClipClicked(int colIndex, const QString &sourceName);
 
 	OBSWeakSource weakSwitcher_;
+	ThumbnailCache *thumbnailCache_ = nullptr;
 	QLabel *nameLabel_ = nullptr;
 	QPushButton *ejectBtn_ = nullptr;
 
