@@ -167,6 +167,20 @@ void LayerRowWidget::ensureCellCount(int columnCount)
 				emit filesDroppedOnRow(QString::fromUtf8(swName.c_str()), startCol, paths);
 			}
 		});
+		connect(cell, &ClipCellWidget::addClipsRequested, this, [this](int startCol) {
+			const std::string swName = switcherName();
+			if (!swName.empty()) {
+				emit addClipsOnRow(QString::fromUtf8(swName.c_str()), startCol);
+			}
+		});
+		connect(cell, &ClipCellWidget::replaceClipRequested, this,
+			[this](int colIdx, const QString &currentClipName) {
+				const std::string swName = switcherName();
+				if (!swName.empty()) {
+					emit replaceClipOnRow(QString::fromUtf8(swName.c_str()), colIdx,
+							      currentClipName);
+				}
+			});
 		connect(cell, &ClipCellWidget::removeClipRequested, this, [this](int colIdx, const QString &clipName) {
 			const std::string swName = switcherName();
 			if (!swName.empty()) {

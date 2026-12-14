@@ -32,6 +32,13 @@ void TestFileClassification()
 	EXPECT(vjdeck::ExtractFileName("C:\\VJ\\Loops\\tunnel.MP4") == "tunnel.MP4");
 	EXPECT(vjdeck::ExtractFileName("/home/user/clips/glitch.mov") == "glitch.mov");
 	EXPECT(vjdeck::ExtractFileStem("C:\\VJ\\Logo.PNG") == "Logo");
+
+	const std::string filter = vjdeck::MediaFileDialogFilter();
+	EXPECT(filter.find("*.mp4") != std::string::npos);
+	EXPECT(filter.find("*.mov") != std::string::npos);
+	EXPECT(filter.find("*.png") != std::string::npos);
+	EXPECT(filter.find("*.webp") != std::string::npos);
+	EXPECT(filter.find("All Files (*.*)") != std::string::npos);
 }
 
 void TestTimeAndFormatting()

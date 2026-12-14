@@ -5,6 +5,8 @@
 #include "switcher-bridge.hpp"
 #include "thumbnail-cache.hpp"
 
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -268,6 +270,8 @@ void VJDeckWidget::rebuildFromScene()
 
 		auto *rowWidget = new LayerRowWidget(sw, thumbnailCache_, this);
 		connect(rowWidget, &LayerRowWidget::filesDroppedOnRow, this, &VJDeckWidget::onFilesDroppedOnRow);
+		connect(rowWidget, &LayerRowWidget::addClipsOnRow, this, &VJDeckWidget::onAddClipsOnRow);
+		connect(rowWidget, &LayerRowWidget::replaceClipOnRow, this, &VJDeckWidget::onReplaceClipOnRow);
 		connect(rowWidget, &LayerRowWidget::removeClipFromRow, this, &VJDeckWidget::onRemoveClipFromRow);
 		connect(rowWidget, &LayerRowWidget::statusMessage, this, &VJDeckWidget::setStatus);
 
@@ -420,6 +424,74 @@ void VJDeckWidget::onFilesDroppedOnRow(const QString &switcherName, int startCol
 				  .arg(addedCount)
 				  .arg(addedCount == 1 ? QString() : QStringLiteral("s"))
 				  .arg(startCol + 1));
+	}
+}
+
+void VJDeckWidget::onAddClipsOnRow(const QString &switcherName, int startCol)
+{
+	if (shuttingDown_)
+		return;
+
+	const QString filter = QString::fromStdString(MediaFileDialogFilter());
+	const QStringList selected =
+		QFileDialog::getOpenFileNames(this, QStringLiteral("Add Clip(s)"), lastBrowseDir_, filter);
+	if (selected.isEmpty())
+		return;
+
+	lastBrowseDir_ = QFileInfo(selected.first()).absolutePath();
+
+	QStringList supported;
+	for (const QString &path : selected) {
+		if (ClassifyFileExtension(path.toUtf8().toStdString()) != ClipMediaKind::Unknown) {
+			supported.push_back(path);
+		}
+	}
+	if (supported.isEmpty()) {
+		setStatus(QStringLiteral("No supported video or image files selected"));
+		return;
+	}
+
+	onFilesDroppedOnRow(switcherName, startCol, supported);
+}
+
+void VJDeckWidget::onReplaceClipOnRow(const QString &switcherName, int colIndex, const QString &currentClipName)
+{
+	if (shuttingDown_)
+		return;
+
+	const QString filter = QString::fromStdString(MediaFileDialogFilter());
+	const QString selected =
+		QFileDialog::getOpenFileName(this, QStringLiteral("Replace Clip"), lastBrowseDir_, filter);
+	if (selected.isEmpty())
+		return;
+
+	lastBrowseDir_ = QFileInfo(selected).absolutePath();
+
+	if (ClassifyFileExtension(selected.toUtf8().toStdString()) == ClipMediaKind::Unknown) {
+		setStatus(QStringLiteral("Unsupported media file type"));
+		return;
+	}
+
+	const std::string swNameUtf8 = switcherName.toUtf8().toStdString();
+	const std::string oldClipUtf8 = currentClipName.toUtf8().toStdString();
+	OBSSourceAutoRelease sw = obs_get_source_by_name(swNameUtf8.c_str());
+	if (sw && SwitcherBridge::GetActiveSourceName(sw) == oldClipUtf8) {
+		SwitcherBridge::ClearRow(sw);
+	}
+	if (thumbnailCache_) {
+		thumbnailCache_->invalidateSource(currentClipName);
+	}
+
+	onFilesDroppedOnRow(switcherName, colIndex, QStringList{selected});
+
+	auto rowIt = layoutState_.rows.find(swNameUtf8);
+	if (rowIt != layoutState_.rows.end()) {
+		auto cellIt = rowIt->second.cells.find(colIndex);
+		if (cellIt != rowIt->second.cells.end()) {
+			setStatus(QStringLiteral("[%1] Replaced \"%2\" with \"%3\"")
+					  .arg(switcherName, currentClipName,
+					       QString::fromUtf8(cellIt->second.c_str())));
+		}
 	}
 }
 

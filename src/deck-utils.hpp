@@ -27,6 +27,7 @@ struct DeckLayoutState {
 };
 
 ClipMediaKind ClassifyFileExtension(std::string_view filePath);
+std::string MediaFileDialogFilter();
 std::string ExtractFileName(std::string_view filePath);
 std::string ExtractFileStem(std::string_view filePath);
 const char *BadgeForMediaKind(ClipMediaKind kind);

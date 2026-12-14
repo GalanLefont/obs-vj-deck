@@ -62,6 +62,28 @@ ClipMediaKind ClassifyFileExtension(std::string_view filePath)
 	return ClipMediaKind::Unknown;
 }
 
+std::string MediaFileDialogFilter()
+{
+	std::string videoGlobs;
+	for (size_t i = 0; i < kVideoMediaExtensions.size(); ++i) {
+		if (i > 0)
+			videoGlobs += ' ';
+		videoGlobs += "*.";
+		videoGlobs += kVideoMediaExtensions[i];
+	}
+
+	std::string imageGlobs;
+	for (size_t i = 0; i < kImageExtensions.size(); ++i) {
+		if (i > 0)
+			imageGlobs += ' ';
+		imageGlobs += "*.";
+		imageGlobs += kImageExtensions[i];
+	}
+
+	return "Supported Clips (" + videoGlobs + " " + imageGlobs + ");;Video / Media Files (" + videoGlobs +
+	       ");;Image Files (" + imageGlobs + ");;All Files (*.*)";
+}
+
 std::string ExtractFileName(std::string_view filePath)
 {
 	const size_t slashPos = filePath.find_last_of("/\\");

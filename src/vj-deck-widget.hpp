@@ -49,11 +49,14 @@ private:
 	void onSyncClicked();
 	void onColumnHeaderClicked(int colIndex);
 	void onFilesDroppedOnRow(const QString &switcherName, int startCol, const QStringList &filePaths);
+	void onAddClipsOnRow(const QString &switcherName, int startCol);
+	void onReplaceClipOnRow(const QString &switcherName, int colIndex, const QString &currentClipName);
 	void onRemoveClipFromRow(const QString &switcherName, int colIndex, const QString &clipName);
 	void onThumbnailReady(const QString &sourceName, const QPixmap &pixmap);
 
 	DeckLayoutState layoutState_;
 	ThumbnailCache *thumbnailCache_ = nullptr;
+	QString lastBrowseDir_;
 
 	QLabel *metaLabel_ = nullptr;
 	QLabel *statusLabel_ = nullptr;

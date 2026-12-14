@@ -41,6 +41,8 @@ public:
 
 signals:
 	void filesDroppedOnRow(const QString &switcherName, int startCol, const QStringList &filePaths);
+	void addClipsOnRow(const QString &switcherName, int startCol);
+	void replaceClipOnRow(const QString &switcherName, int colIndex, const QString &currentClipName);
 	void removeClipFromRow(const QString &switcherName, int colIndex, const QString &clipName);
 	void statusMessage(const QString &msg);
 

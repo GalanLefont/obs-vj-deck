@@ -202,7 +202,7 @@ void ClipCellWidget::clearClip()
 	if (thumbCanvas_) {
 		thumbCanvas_->clear();
 	}
-	setToolTip(QStringLiteral("Click to clear layer · Drop video or image clip here"));
+	setToolTip(QStringLiteral("Click to clear layer · Drag & drop or right-click to add clips"));
 
 	loadedContainer_->hide();
 	accentBar_->hide();
@@ -288,13 +288,23 @@ void ClipCellWidget::mousePressEvent(QMouseEvent *event)
 
 void ClipCellWidget::contextMenuEvent(QContextMenuEvent *event)
 {
+	QMenu menu(this);
+
 	if (sourceName_.isEmpty()) {
-		event->ignore();
+		QAction *addAct = menu.addAction(QStringLiteral("Add Clip(s)..."));
+		connect(addAct, &QAction::triggered, this, [this]() { emit addClipsRequested(colIndex_); });
+		menu.exec(event->globalPos());
+		event->accept();
 		return;
 	}
 
-	QMenu menu(this);
 	const std::string nameUtf8 = sourceName_.toUtf8().toStdString();
+
+	QAction *replaceAct = menu.addAction(QStringLiteral("Replace Clip..."));
+	connect(replaceAct, &QAction::triggered, this,
+		[this]() { emit replaceClipRequested(colIndex_, sourceName_); });
+
+	menu.addSeparator();
 
 	if (SwitcherBridge::IsVideoClip(nameUtf8)) {
 		QAction *loopAct = menu.addAction(QStringLiteral("Loop Video"));

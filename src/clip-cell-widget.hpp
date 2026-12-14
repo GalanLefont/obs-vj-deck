@@ -35,6 +35,8 @@ signals:
 	void clipClicked(int colIndex, const QString &sourceName);
 	void emptyCellClicked(int colIndex);
 	void filesDropped(int colIndex, const QStringList &filePaths);
+	void addClipsRequested(int colIndex);
+	void replaceClipRequested(int colIndex, const QString &currentSourceName);
 	void removeClipRequested(int colIndex, const QString &sourceName);
 	void openPropertiesRequested(const QString &sourceName);
 	void toggleLoopRequested(const QString &sourceName, bool looping);
