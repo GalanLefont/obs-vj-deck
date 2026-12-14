@@ -17,19 +17,19 @@ The intend of this project is to be as beginner friendly as possible, to allow s
 Download the latest plugin bundle for your operating system from [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases). Each package includes both **`obs-vj-deck`** and the bundled modified **`source-switcher`** plugin.
 
 #### Windows (64-bit)
-1. Download `obs-vj-deck-v0.1.0-windows-x64-plugins.zip` from [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases).
+1. Download `obs-vj-deck-v0.2.0-windows-x64-plugins.zip` from [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases).
 2. Close **OBS Studio** if it is currently running.
 3. Extract the contents of the ZIP directly into your OBS Studio installation folder (default: `C:\Program Files\obs-studio\`), merging the `obs-plugins\` and `data\` folders when prompted.
    - If you use a portable OBS Studio folder, extract into the root of that folder instead.
 4. Start **OBS Studio** and enable the dock under **Docks -> VJ Deck**.
 
 #### Linux (64-bit)
-1. Download `obs-vj-deck-v0.1.0-linux-x64-plugins.tar.gz` (or `.zip`) from [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases).
+1. Download `obs-vj-deck-v0.2.0-linux-x64-plugins.tar.gz` (or `.zip`) from [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases).
 2. Close **OBS Studio** if it is currently running.
 3. Extract the archive into your OBS user plugins directory (`~/.config/obs-studio/plugins/`):
    ```bash
    mkdir -p ~/.config/obs-studio/plugins
-   tar -xzf obs-vj-deck-v0.1.0-linux-x64-plugins.tar.gz -C ~/.config/obs-studio/plugins
+   tar -xzf obs-vj-deck-v0.2.0-linux-x64-plugins.tar.gz -C ~/.config/obs-studio/plugins
    ```
    - If you run OBS via Flatpak, extract into `~/.var/app/com.obsproject.Studio/config/obs-studio/plugins/` instead.
 4. Start **OBS Studio** and enable the dock under **Docks -> VJ Deck**.
@@ -54,8 +54,8 @@ As such, I do not intend to add any extra features, specially features that migh
 
 Prebuilt Windows x64 and Linux x64 plugin packages are built automatically via GitHub Actions (`.github/workflows/build.yml`) and attached to [GitHub Releases](https://github.com/GalanLefont/obs-vj-deck/releases):
 
-- **Windows x64 Plugin Bundle (`obs-vj-deck-v0.1.0-windows-x64-plugins.zip`):** Extract directly into your existing OBS Studio folder (merging `obs-plugins/` and `data/`).
-- **Linux x64 Plugin Bundle (`obs-vj-deck-v0.1.0-linux-x64-plugins.tar.gz` / `.zip`):** Extract into `~/.config/obs-studio/plugins/`.
+- **Windows x64 Plugin Bundle (`obs-vj-deck-v0.2.0-windows-x64-plugins.zip`):** Extract directly into your existing OBS Studio folder (merging `obs-plugins/` and `data/`).
+- **Linux x64 Plugin Bundle (`obs-vj-deck-v0.2.0-linux-x64-plugins.tar.gz` / `.zip`):** Extract into `~/.config/obs-studio/plugins/`.
 
 ## Building on Linux
 
